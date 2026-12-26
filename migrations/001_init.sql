@@ -1,22 +1,22 @@
 -- Sprint 1.1 initial schema
 
 CREATE TABLE IF NOT EXISTS hourly_logs (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY,
     log_date         TEXT    NOT NULL,
-    hour_slot        INTEGER NOT NULL CHECK (hour_slot BETWEEN 0 AND 23),
+    hour_slot        INTEGER NOT NULL CHECK (hour_slot >= 0 AND hour_slot <= 23),
     raw_text         TEXT    NOT NULL,
     activity         TEXT    NOT NULL,
     category         TEXT    NOT NULL,
-    focus_score      INTEGER NOT NULL CHECK (focus_score BETWEEN 1 AND 10),
+    focus_score      INTEGER NOT NULL CHECK (focus_score >= 1 AND focus_score <= 10),
     distraction_mins INTEGER NOT NULL DEFAULT 0,
-    energy_level     INTEGER CHECK (energy_level BETWEEN 1 AND 10),
+    energy_level     INTEGER CHECK (energy_level >= 1 AND energy_level <= 10),
     needs_review     INTEGER NOT NULL DEFAULT 0,
     updated_at       TEXT    NOT NULL,
     UNIQUE (log_date, hour_slot)
 );
 
 CREATE TABLE IF NOT EXISTS ideas (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    id         INTEGER PRIMARY KEY,
     created_at TEXT NOT NULL,
     title      TEXT NOT NULL,
     raw_idea   TEXT NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS ideas (
 );
 
 CREATE TABLE IF NOT EXISTS books (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    id           INTEGER PRIMARY KEY,
     log_date     TEXT    NOT NULL,
     book_title   TEXT    NOT NULL,
     pages_read   INTEGER NOT NULL DEFAULT 0,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS books (
 );
 
 CREATE TABLE IF NOT EXISTS wellbeing_apps (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    id       INTEGER PRIMARY KEY,
     log_date TEXT    NOT NULL,
     app_name TEXT    NOT NULL,
     minutes  INTEGER NOT NULL,
