@@ -1,7 +1,10 @@
 //! Sprint 2 / Ticket 1.2 — `POST /api/log`
+//! Sprint 3 / Ticket 1.3 — `POST /api/wellbeing-screenshot`
 //!
-//! Free-form day notes -> Gemini structured JSON extraction -> SQLite persistence.
+//! Free-form day notes / Digital Wellbeing screenshots -> Gemini structured
+//! JSON extraction -> SQLite persistence.
 
+use std::collections::HashSet;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -38,14 +41,14 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    fn bad_request(message: impl Into<String>) -> Self {
+    pub(crate) fn bad_request(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
             message: message.into(),
         }
     }
 
-    fn internal(message: impl Into<String>) -> Self {
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
             message: message.into(),
@@ -73,7 +76,7 @@ impl IntoResponse for ApiError {
 }
 
 // ---------------------------------------------------------------------------
-// Request / response types
+// Request / response types (`POST /api/log`)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
@@ -95,6 +98,45 @@ pub struct LogResponse {
     pub ideas_added: u32,
     pub books_added: u32,
     pub summary: String,
+}
+
+// ---------------------------------------------------------------------------
+// Request / response types (`POST /api/wellbeing-screenshot`)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct WellbeingScreenshotRequest {
+    /// Required, non-empty base64 payload (a `data:...;base64,` prefix is tolerated).
+    pub image_base64: String,
+    /// Optional MIME type; defaults to `image/png`.
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    /// Optional `YYYY-MM-DD`; defaults to today in Asia/Kolkata.
+    #[serde(default)]
+    pub log_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WellbeingAppEntry {
+    #[serde(default)]
+    pub app_name: String,
+    #[serde(default, deserialize_with = "de_minutes")]
+    pub minutes: u32,
+    #[serde(default = "default_category")]
+    pub category: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct WellbeingPayload {
+    #[serde(default)]
+    pub apps: Vec<WellbeingAppEntry>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WellbeingScreenshotResponse {
+    pub log_date: String,
+    pub apps_upserted: u32,
+    pub apps: Vec<WellbeingAppEntry>,
 }
 
 // ---------------------------------------------------------------------------
@@ -212,6 +254,13 @@ where
     Ok(de_i64_flexible(deserializer)?.clamp(0, i64::from(u32::MAX)) as u32)
 }
 
+fn de_minutes<'de, D>(deserializer: D) -> Result<u32, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    de_distraction_mins(deserializer)
+}
+
 fn de_pages_read<'de, D>(deserializer: D) -> Result<u32, D::Error>
 where
     D: Deserializer<'de>,
@@ -231,7 +280,31 @@ where
 }
 
 // ---------------------------------------------------------------------------
-// Handler
+// Shared Gemini configuration
+// ---------------------------------------------------------------------------
+
+/// Resolves `(api_key, model)` from the environment.
+fn gemini_config() -> Result<(String, String), ApiError> {
+    let api_key = std::env::var("GEMINI_API_KEY")
+        .map_err(|_| ApiError::internal("missing Gemini API key: set GEMINI_API_KEY"))?;
+    let api_key = api_key.trim().to_string();
+    if api_key.is_empty() {
+        return Err(ApiError::internal(
+            "GEMINI_API_KEY is configured but empty; set a real key",
+        ));
+    }
+
+    let model = std::env::var("GEMINI_MODEL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+
+    Ok((api_key, model))
+}
+
+// ---------------------------------------------------------------------------
+// Handler — POST /api/log
 // ---------------------------------------------------------------------------
 
 pub async fn post_log(
@@ -252,20 +325,7 @@ async fn handle(pool: SqlitePool, req: LogRequest) -> Result<Json<LogResponse>, 
         req.current_local_time.as_deref(),
     )?;
 
-    let api_key = std::env::var("GEMINI_API_KEY")
-        .map_err(|_| ApiError::internal("missing Gemini API key: set GEMINI_API_KEY"))?;
-    let api_key = api_key.trim().to_string();
-    if api_key.is_empty() {
-        return Err(ApiError::internal(
-            "GEMINI_API_KEY is configured but empty; set a real key",
-        ));
-    }
-
-    let model = std::env::var("GEMINI_MODEL")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+    let (api_key, model) = gemini_config()?;
 
     let payload = extract(&api_key, &model, &log_date, &local_time, text).await?;
 
@@ -278,6 +338,58 @@ async fn handle(pool: SqlitePool, req: LogRequest) -> Result<Json<LogResponse>, 
         ideas_added,
         books_added,
         summary: payload.summary.trim().to_string(),
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// Handler — POST /api/wellbeing-screenshot
+// ---------------------------------------------------------------------------
+
+pub async fn post_wellbeing_screenshot(
+    State(pool): State<SqlitePool>,
+    Json(req): Json<WellbeingScreenshotRequest>,
+) -> impl IntoResponse {
+    handle_wellbeing(pool, req).await.into_response()
+}
+
+async fn handle_wellbeing(
+    pool: SqlitePool,
+    req: WellbeingScreenshotRequest,
+) -> Result<Json<WellbeingScreenshotResponse>, ApiError> {
+    let image_data = strip_data_url_prefix(req.image_base64.trim());
+    if image_data.is_empty() {
+        return Err(ApiError::bad_request(
+            "`image_base64` must be a non-empty base64 string",
+        ));
+    }
+
+    let mime_type = req
+        .mime_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("image/png")
+        .to_ascii_lowercase();
+
+    if !mime_type.starts_with("image/") {
+        return Err(ApiError::bad_request(
+            "`mime_type` must be an image/* MIME type, e.g. image/png",
+        ));
+    }
+
+    let log_date = resolve_log_date(req.log_date.as_deref())?;
+
+    let (api_key, model) = gemini_config()?;
+
+    let payload =
+        extract_wellbeing(&api_key, &model, &log_date, &mime_type, image_data).await?;
+
+    let (apps_upserted, apps) = persist_wellbeing(&pool, &log_date, &payload).await?;
+
+    Ok(Json(WellbeingScreenshotResponse {
+        log_date,
+        apps_upserted,
+        apps,
     }))
 }
 
@@ -313,6 +425,16 @@ fn resolve_times(
         resolved_date.format("%Y-%m-%d").to_string(),
         local_wall.format("%H:%M").to_string(),
     ))
+}
+
+/// `log_date` as `YYYY-MM-DD`, defaulting to today in Asia/Kolkata.
+fn resolve_log_date(log_date: Option<&str>) -> Result<String, ApiError> {
+    match log_date.map(str::trim).filter(|raw| !raw.is_empty()) {
+        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+            .map(|date| date.format("%Y-%m-%d").to_string())
+            .map_err(|_| ApiError::bad_request("`log_date` must be in YYYY-MM-DD format")),
+        None => Ok(kolkata_now().date().format("%Y-%m-%d").to_string()),
+    }
 }
 
 /// Accepts RFC3339 (converted into Asia/Kolkata) or a naive
@@ -366,62 +488,13 @@ fn http_client() -> Result<&'static reqwest::Client, ApiError> {
 }
 
 // ---------------------------------------------------------------------------
-// Gemini call
+// Gemini call (shared by text extraction and screenshot OCR)
 // ---------------------------------------------------------------------------
 
-const SYSTEM_INSTRUCTION: &str = r#"You are LIFE.SYS's structured extraction engine. The user writes free-form notes about their day. Convert them into strict JSON matching the provided response schema.
-
-Timezone rules:
-- Every time mentioned refers to Asia/Kolkata (IST, UTC+05:30). Interpret all clocks in that timezone, never UTC.
-- Output times as 24-hour `hour_slot` integers in 0..=23. 0 means 00:00-00:59; 23 means 23:00-23:59.
-
-AM/PM disambiguation rules:
-- For ambiguous values such as "9:00", "at 9", "7 in the evening", or "lunch at 1", resolve AM vs PM from the note itself before choosing a slot.
-- Use, in priority order: an explicit am/pm marker; explicit day-part words (morning, afternoon, evening, night, midnight, noon, dawn, dusk); contextual anchors (breakfast, lunch, dinner, "woke up", "slept", "before work", "after gym"); then chronological flow and ordering of the sentences.
-- Entries must not go backwards in time within a single day unless the note clearly jumps (e.g. after "next day" or "later that night").
-- If no reliable evidence exists, choose the most plausible slot, keep the entry, and set `needs_review` to true. Set it to false whenever the resolution is well supported.
-- Never invent hours that were not mentioned. Emit at most one entry per distinct hour_slot.
-
-Field rules:
-- `activity`: short normalised phrase, at most 80 characters.
-- `category`: exactly one lowercase token from work, study, health, fitness, food, sleep, social, entertainment, chores, commute, planning, idle, other.
-- `focus_score`: integer 1..=10 (10 = deep focus, 1 = fully distracted). Infer it; default to 5 when unclear.
-- `distraction_mins`: integer >= 0, minutes of distraction inside that hour.
-- `energy_level`: integer 1..=10, or null when unknown.
-- `ideas`: only genuinely new ideas, todos, or insights. `title` at most 80 characters, `raw_idea` close to the user's wording, `tags` comma-separated lowercase.
-- `books`: only reading updates. `pages_read` integer >= 0.
-- `summary`: one or two plain-text sentences recapping the note.
-- Use empty arrays for sections that do not apply. Respond with JSON only, matching the schema exactly."#;
-
-async fn extract(
-    api_key: &str,
-    model: &str,
-    log_date: &str,
-    local_time: &str,
-    text: &str,
-) -> Result<IngestPayload, ApiError> {
+/// POSTs `body` to `models/{model}:generateContent` and returns the text of
+/// the first candidate's parts.
+async fn call_gemini(api_key: &str, model: &str, body: Value) -> Result<String, ApiError> {
     let url = format!("{GEMINI_ENDPOINT}/{model}:generateContent");
-
-    let user_prompt = format!(
-        "Local date (Asia/Kolkata): {log_date}\nLocal time (Asia/Kolkata): {local_time}\n\nNote:\n{text}"
-    );
-
-    let body = json!({
-        "systemInstruction": {
-            "parts": [ { "text": SYSTEM_INSTRUCTION } ]
-        },
-        "contents": [
-            {
-                "role": "user",
-                "parts": [ { "text": user_prompt } ]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json",
-            "responseSchema": response_schema()
-        }
-    });
 
     let client = http_client()?;
 
@@ -450,28 +523,19 @@ async fn extract(
     let envelope: Value = serde_json::from_str(&raw_body)
         .map_err(|err| ApiError::upstream(format!("invalid gemini envelope JSON: {err}")))?;
 
-    let extracted_text = match collect_parts_text(&envelope) {
-        Some(text) => text,
+    match collect_parts_text(&envelope) {
+        Some(text) => Ok(text),
         None => {
             let reason = envelope
                 .get("promptFeedback")
                 .and_then(|feedback| feedback.get("blockReason"))
                 .and_then(Value::as_str)
                 .unwrap_or("no text parts in response");
-            return Err(ApiError::upstream(format!(
+            Err(ApiError::upstream(format!(
                 "gemini returned no usable content ({reason})"
-            )));
+            )))
         }
-    };
-
-    let cleaned = strip_code_fences(&extracted_text);
-
-    serde_json::from_str::<IngestPayload>(cleaned).map_err(|err| {
-        ApiError::upstream(format!(
-            "gemini returned unexpected JSON structure: {err} (payload: {})",
-            truncate_chars(cleaned, 400)
-        ))
-    })
+    }
 }
 
 /// Concatenates every `text` part of the first candidate.
@@ -515,6 +579,83 @@ fn strip_code_fences(input: &str) -> &str {
     }
 
     text.trim()
+}
+
+/// Tolerates clients that send a full `data:image/png;base64,...` URL.
+fn strip_data_url_prefix(raw: &str) -> &str {
+    if let Some(rest) = raw.strip_prefix("data:") {
+        if let Some((_, data)) = rest.split_once(";base64,") {
+            return data.trim();
+        }
+    }
+    raw
+}
+
+// ---------------------------------------------------------------------------
+// Extraction — free-form note
+// ---------------------------------------------------------------------------
+
+const SYSTEM_INSTRUCTION: &str = r#"You are LIFE.SYS's structured extraction engine. The user writes free-form notes about their day. Convert them into strict JSON matching the provided response schema.
+
+Timezone rules:
+- Every time mentioned refers to Asia/Kolkata (IST, UTC+05:30). Interpret all clocks in that timezone, never UTC.
+- Output times as 24-hour `hour_slot` integers in 0..=23. 0 means 00:00-00:59; 23 means 23:00-23:59.
+
+AM/PM disambiguation rules:
+- For ambiguous values such as "9:00", "at 9", "7 in the evening", or "lunch at 1", resolve AM vs PM from the note itself before choosing a slot.
+- Use, in priority order: an explicit am/pm marker; explicit day-part words (morning, afternoon, evening, night, midnight, noon, dawn, dusk); contextual anchors (breakfast, lunch, dinner, "woke up", "slept", "before work", "after gym"); then chronological flow and ordering of the sentences.
+- Entries must not go backwards in time within a single day unless the note clearly jumps (e.g. after "next day" or "later that night").
+- If no reliable evidence exists, choose the most plausible slot, keep the entry, and set `needs_review` to true. Set it to false whenever the resolution is well supported.
+- Never invent hours that were not mentioned. Emit at most one entry per distinct hour_slot.
+
+Field rules:
+- `activity`: short normalised phrase, at most 80 characters.
+- `category`: exactly one lowercase token from work, study, health, fitness, food, sleep, social, entertainment, chores, commute, planning, idle, other.
+- `focus_score`: integer 1..=10 (10 = deep focus, 1 = fully distracted). Infer it; default to 5 when unclear.
+- `distraction_mins`: integer >= 0, minutes of distraction inside that hour.
+- `energy_level`: integer 1..=10, or null when unknown.
+- `ideas`: only genuinely new ideas, todos, or insights. `title` at most 80 characters, `raw_idea` close to the user's wording, `tags` comma-separated lowercase.
+- `books`: only reading updates. `pages_read` integer >= 0.
+- `summary`: one or two plain-text sentences recapping the note.
+- Use empty arrays for sections that do not apply. Respond with JSON only, matching the schema exactly."#;
+
+async fn extract(
+    api_key: &str,
+    model: &str,
+    log_date: &str,
+    local_time: &str,
+    text: &str,
+) -> Result<IngestPayload, ApiError> {
+    let user_prompt = format!(
+        "Local date (Asia/Kolkata): {log_date}\nLocal time (Asia/Kolkata): {local_time}\n\nNote:\n{text}"
+    );
+
+    let body = json!({
+        "systemInstruction": {
+            "parts": [ { "text": SYSTEM_INSTRUCTION } ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [ { "text": user_prompt } ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+            "responseSchema": response_schema()
+        }
+    });
+
+    let extracted_text = call_gemini(api_key, model, body).await?;
+    let cleaned = strip_code_fences(&extracted_text);
+
+    serde_json::from_str::<IngestPayload>(cleaned).map_err(|err| {
+        ApiError::upstream(format!(
+            "gemini returned unexpected JSON structure: {err} (payload: {})",
+            truncate_chars(cleaned, 400)
+        ))
+    })
 }
 
 fn response_schema() -> Value {
@@ -597,7 +738,100 @@ fn response_schema() -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Persistence
+// Extraction — Digital Wellbeing screenshot
+// ---------------------------------------------------------------------------
+
+const SYSTEM_INSTRUCTION_WELLBEING: &str = r#"You are LIFE.SYS's Digital Wellbeing OCR engine. The image is a screenshot of an Android "Digital Wellbeing" or iOS "Screen Time" screen listing per-app usage for a day.
+
+Rules:
+- Return every app row you can actually read, one entry per distinct app.
+- `app_name`: the app's display name exactly as shown, trimmed, at most 60 characters. Never invent or rename apps.
+- `minutes`: total time spent in that app for that day, as whole minutes. Convert "1h 12m" to 72 and "2h" to 120. If only seconds are shown, round to the nearest minute. Use 0 when the time is "0m" or "<1m". Never negative.
+- `category`: exactly one lowercase token from social, entertainment, productivity, communication, games, news, shopping, finance, health, utilities, other. Infer it from what the app is; use "other" when unsure.
+- Ignore rows that are not apps, such as totals, "Unlocks", "Notifications", "Pickups", charts, and section headers.
+- If the screenshot is not a screen-time / wellbeing report, return an empty `apps` array.
+- Respond with JSON only, matching the schema exactly."#;
+
+async fn extract_wellbeing(
+    api_key: &str,
+    model: &str,
+    log_date: &str,
+    mime_type: &str,
+    image_data: &str,
+) -> Result<WellbeingPayload, ApiError> {
+    let user_prompt = format!(
+        "Local date (Asia/Kolkata): {log_date}\nExtract every app usage row from this Digital Wellbeing screenshot."
+    );
+
+    let body = json!({
+        "systemInstruction": {
+            "parts": [ { "text": SYSTEM_INSTRUCTION_WELLBEING } ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    { "text": user_prompt },
+                    {
+                        "inline_data": {
+                            "mime_type": mime_type,
+                            "data": image_data
+                        }
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+            "responseSchema": wellbeing_response_schema()
+        }
+    });
+
+    let extracted_text = call_gemini(api_key, model, body).await?;
+    let cleaned = strip_code_fences(&extracted_text);
+
+    serde_json::from_str::<WellbeingPayload>(cleaned).map_err(|err| {
+        ApiError::upstream(format!(
+            "gemini returned unexpected wellbeing JSON: {err} (payload: {})",
+            truncate_chars(cleaned, 400)
+        ))
+    })
+}
+
+/// `responseSchema` must be an OBJECT at the root, so the app array is wrapped.
+fn wellbeing_response_schema() -> Value {
+    json!({
+        "type": "OBJECT",
+        "properties": {
+            "apps": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "app_name": {
+                            "type": "STRING",
+                            "description": "App display name exactly as shown, <= 60 chars"
+                        },
+                        "minutes": {
+                            "type": "INTEGER",
+                            "description": "Minutes of usage for that day, >= 0"
+                        },
+                        "category": {
+                            "type": "STRING",
+                            "description": "One of: social, entertainment, productivity, communication, games, news, shopping, finance, health, utilities, other"
+                        }
+                    },
+                    "required": ["app_name", "minutes", "category"]
+                }
+            }
+        },
+        "required": ["apps"]
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Persistence — POST /api/log
 // ---------------------------------------------------------------------------
 
 async fn persist(
@@ -714,6 +948,78 @@ async fn persist(
         .map_err(|err| ApiError::internal(format!("failed to commit transaction: {err}")))?;
 
     Ok((upserted_hours, ideas_added, books_added))
+}
+
+// ---------------------------------------------------------------------------
+// Persistence — POST /api/wellbeing-screenshot
+// ---------------------------------------------------------------------------
+
+async fn persist_wellbeing(
+    pool: &SqlitePool,
+    log_date: &str,
+    payload: &WellbeingPayload,
+) -> Result<(u32, Vec<WellbeingAppEntry>), ApiError> {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|err| ApiError::internal(format!("failed to open transaction: {err}")))?;
+
+    let mut upserted: u32 = 0;
+    let mut persisted: Vec<WellbeingAppEntry> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for app in &payload.apps {
+        let app_name = app.app_name.trim();
+        if app_name.is_empty() {
+            continue;
+        }
+
+        // A single model response may repeat an app; keep the first occurrence.
+        if !seen.insert(app_name.to_lowercase()) {
+            continue;
+        }
+
+        let category = {
+            let trimmed = app.category.trim().to_ascii_lowercase();
+            if trimmed.is_empty() {
+                default_category()
+            } else {
+                trimmed
+            }
+        };
+
+        sqlx::query(
+            "INSERT INTO wellbeing_apps (log_date, app_name, minutes, category)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (log_date, app_name) DO UPDATE SET
+                 minutes  = excluded.minutes,
+                 category = excluded.category",
+        )
+        .bind(log_date)
+        .bind(app_name)
+        .bind(i64::from(app.minutes))
+        .bind(&category)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| {
+            ApiError::internal(format!(
+                "failed to upsert wellbeing app {log_date}/{app_name}: {err}"
+            ))
+        })?;
+
+        upserted = upserted.saturating_add(1);
+        persisted.push(WellbeingAppEntry {
+            app_name: app_name.to_string(),
+            minutes: app.minutes,
+            category,
+        });
+    }
+
+    tx.commit()
+        .await
+        .map_err(|err| ApiError::internal(format!("failed to commit transaction: {err}")))?;
+
+    Ok((upserted, persisted))
 }
 
 /// Char-safe truncation that never splits a UTF-8 sequence.

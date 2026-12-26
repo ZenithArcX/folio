@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
 
 mod ingest;
+mod sync;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -51,6 +52,11 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/api/log", post(ingest::post_log))
+        .route("/api/sync", get(sync::get_sync))
+        .route(
+            "/api/wellbeing-screenshot",
+            post(ingest::post_wellbeing_screenshot),
+        )
         .with_state(pool);
 
     let bind_addr = std::env::var("BIND_ADDR")
