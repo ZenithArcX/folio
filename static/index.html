@@ -561,6 +561,80 @@
   @media (prefers-reduced-motion: reduce) {
     * { transition-duration: 0.01ms !important; }
   }
+
+  /* ---------- views ---------- */
+
+  [hidden] { display: none !important; }
+
+  #appView { display: grid; gap: 14px; }
+
+  .landing {
+    display: grid;
+    gap: 18px;
+    justify-items: center;
+    text-align: center;
+    padding: 34px 20px;
+  }
+
+  .landing-brand {
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+  }
+
+  .landing-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .landing-pitch {
+    margin: 0;
+    max-width: 46ch;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .landing-features {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    .landing-features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  .feature {
+    display: grid;
+    gap: 4px;
+    padding: 12px;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    text-align: left;
+  }
+
+  .feature strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .feature span {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .landing-auth {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+  }
 </style>
 </head>
 <body>
@@ -577,11 +651,44 @@
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
     <button class="btn small" id="syncBtn" type="button">Sync</button>
     <button class="btn small" id="backupBtn" type="button" title="Backup to Google Drive">Backup</button>
+    <button class="btn small" id="exitPreviewBtn" type="button" hidden>Exit preview</button>
     <span class="auth-slot" id="authSlot"></span>
   </div>
 </header>
 
 <main>
+  <section class="card landing" id="landingView" aria-labelledby="landingTitle">
+    <div class="landing-brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h2 class="landing-title" id="landingTitle">Life.sys</h2>
+      <p class="landing-pitch">
+        A self-hosted personal life diary: log your day by voice or text, then browse every day in a calendar.
+        Focus analytics split your hours into red and green so you can see where the time went.
+      </p>
+    </div>
+
+    <div class="landing-features">
+      <div class="feature">
+        <strong>Voice &amp; Notes</strong>
+        <span>Dictate or type your day, tag notes, and get a one-line summary.</span>
+      </div>
+      <div class="feature">
+        <strong>Private Drive Backup</strong>
+        <span>Exports land in your own Google Drive app folder — nowhere else.</span>
+      </div>
+      <div class="feature">
+        <strong>Zero Image Storage</strong>
+        <span>Screenshots are read for app minutes and never written to disk.</span>
+      </div>
+    </div>
+
+    <div class="landing-auth">
+      <span class="auth-slot" id="landingAuthSlot"></span>
+      <button class="btn primary" id="previewBtn" type="button">Preview Dashboard</button>
+    </div>
+  </section>
+
+  <div id="appView" hidden>
   <section class="card" aria-labelledby="logHeading">
     <div class="card-head">
       <h2 id="logHeading">Log</h2>
@@ -716,6 +823,7 @@
       <ul class="list" id="bookList"></ul>
     </div>
   </section>
+  </div>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -794,7 +902,12 @@
     dayContent: $('dayContent'),
     modeDashBtn: $('modeDashBtn'),
     modeDiaryBtn: $('modeDiaryBtn'),
-    toast: $('toast')
+    toast: $('toast'),
+    landingView: $('landingView'),
+    appView: $('appView'),
+    landingAuthSlot: $('landingAuthSlot'),
+    previewBtn: $('previewBtn'),
+    exitPreviewBtn: $('exitPreviewBtn')
   };
 
   const charts = { focus: null, apps: null, redGreen: null, stats: null };
@@ -889,6 +1002,14 @@
     toastTimer = setTimeout(() => {
       dom.toast.className = 'toast';
     }, 4200);
+  }
+
+  // 'landing' | 'app' | 'preview' — purely visual, persists nothing.
+  function showView(name) {
+    const landingOn = name === 'landing';
+    if (dom.landingView) dom.landingView.hidden = !landingOn;
+    if (dom.appView) dom.appView.hidden = landingOn;
+    if (dom.exitPreviewBtn) dom.exitPreviewBtn.hidden = name !== 'preview';
   }
 
   /* ------------------------------------------------------------------ */
@@ -1000,25 +1121,31 @@
   }
 
   async function mountSignInButton() {
-    const slot = dom.authSlot;
-    slot.textContent = '';
+    // Rendered into the top bar and, when present, the landing view.
+    const slots = [dom.authSlot];
+    if (dom.landingAuthSlot && dom.landingAuthSlot !== dom.authSlot) {
+      slots.push(dom.landingAuthSlot);
+    }
+    slots.forEach((slot) => { slot.textContent = ''; });
 
     const clientId = googleClientId();
     if (!clientId) {
-      slot.appendChild(make('span', 'auth-note', 'Set the google-client-id meta tag to enable sign-in'));
+      slots.forEach((slot) => {
+        slot.appendChild(make('span', 'auth-note', 'Set the google-client-id meta tag to enable sign-in'));
+      });
       return;
     }
 
     const ready = await loadGis();
     if (!ready) {
-      slot.appendChild(make('span', 'auth-note', 'Google sign-in could not load'));
+      slots.forEach((slot) => {
+        slot.appendChild(make('span', 'auth-note', 'Google sign-in could not load'));
+      });
       return;
     }
 
     // The slot may have been rewritten while the script was loading.
     if (currentUser) return;
-
-    slot.textContent = '';
 
     window.google.accounts.id.initialize({
       client_id: clientId,
@@ -1027,16 +1154,20 @@
       cancel_on_tap_outside: true
     });
 
-    const holder = make('div', 'gsi-holder');
-    slot.appendChild(holder);
+    slots.forEach((slot) => {
+      slot.textContent = '';
 
-    window.google.accounts.id.renderButton(holder, {
-      type: 'standard',
-      theme: 'filled_black',
-      size: 'medium',
-      shape: 'pill',
-      text: 'signin_with',
-      logo_alignment: 'left'
+      const holder = make('div', 'gsi-holder');
+      slot.appendChild(holder);
+
+      window.google.accounts.id.renderButton(holder, {
+        type: 'standard',
+        theme: 'filled_black',
+        size: 'medium',
+        shape: 'pill',
+        text: 'signin_with',
+        logo_alignment: 'left'
+      });
     });
   }
 
@@ -1074,6 +1205,7 @@
       const user = await postJson('/api/auth/google', { id_token: idToken });
       currentUser = user;
       renderAuth();
+      showView('app');
       toast('Signed in as ' + (user.email || user.name || 'you'), 'ok');
       await refreshAll({ silent: true });
     } catch (err) {
@@ -2442,6 +2574,7 @@
     renderDay();
 
     setBadge(badgeText || 'sign in', badgeText === 'signed out' ? '' : 'warn');
+    showView('landing');
   }
 
   /* ------------------------------------------------------------------ */
@@ -2506,6 +2639,19 @@
     dom.modeDiaryBtn.addEventListener('click', () => {
       setDayMode('diary');
     });
+
+    if (dom.previewBtn) {
+      dom.previewBtn.addEventListener('click', () => {
+        // Local UI inspection only — no session or token is created.
+        showView('preview');
+      });
+    }
+
+    if (dom.exitPreviewBtn) {
+      dom.exitPreviewBtn.addEventListener('click', () => {
+        showView(currentUser ? 'app' : 'landing');
+      });
+    }
   }
 
   async function bootstrap() {
@@ -2536,6 +2682,7 @@
     const user = await refreshAuth();
 
     if (user) {
+      showView('app');
       await refreshAll({ silent: true });
     } else {
       resetAllViews('sign in');
