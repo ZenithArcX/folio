@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Life.sys" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<!-- Fill in your Google OAuth client ID to enable sign-in. A client ID is public. -->
+<meta name="google-client-id" content="" />
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23121417'/%3E%3Ccircle cx='256' cy='256' r='104' fill='none' stroke='%237c9f7e' stroke-width='34'/%3E%3Ccircle cx='256' cy='256' r='44' fill='%237c9f7e'/%3E%3C/svg%3E" />
 <style>
@@ -61,7 +63,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
     padding: 12px 16px;
     background: rgba(18, 20, 23, 0.88);
     backdrop-filter: blur(10px);
@@ -91,7 +94,13 @@
     text-overflow: ellipsis;
   }
 
-  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 
   .badge {
     font-size: 11px;
@@ -107,6 +116,45 @@
   .badge.ok { color: var(--accent); border-color: rgba(124, 159, 126, 0.4); }
   .badge.busy { color: var(--text); border-color: rgba(200, 205, 210, 0.24); }
   .badge.err { color: var(--warn); border-color: rgba(154, 134, 99, 0.45); }
+  .badge.warn { color: var(--warn); border-color: rgba(154, 134, 99, 0.45); }
+
+  /* ---------- auth ---------- */
+
+  .auth-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+  }
+
+  .auth-note {
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 190px;
+    line-height: 1.3;
+    text-align: right;
+  }
+
+  .user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid rgba(124, 159, 126, 0.35);
+    background: rgba(124, 159, 126, 0.1);
+    border-radius: 999px;
+    font-size: 12px;
+    color: #cfe0d0;
+    max-width: 170px;
+  }
+
+  .user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gsi-holder { display: inline-flex; align-items: center; min-height: 34px; }
 
   /* ---------- layout ---------- */
 
@@ -179,6 +227,8 @@
     border-color: rgba(124, 159, 126, 0.5);
     color: #d6e3d7;
   }
+
+  .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
   .btn.listening { border-color: var(--warn); color: var(--warn); }
 
@@ -345,6 +395,7 @@
   <div class="topbar-actions">
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
     <button class="btn" id="syncBtn" type="button">Sync</button>
+    <span class="auth-slot" id="authSlot"></span>
   </div>
 </header>
 
@@ -429,8 +480,12 @@
   /* constants                                                           */
   /* ------------------------------------------------------------------ */
 
+  // Cache namespace. Not a secret: this is a localStorage key that ships with
+  // the bundle, so it is deliberately named after what it holds.
   const STORE_KEY = 'lifesys.sync.v1';
   const KOLKATA_OFFSET_MS = 19800000; // UTC+05:30, no DST
+
+  const GIS_SRC = 'https://accounts.google.com/gsi/client';
 
   const COLORS = {
     text: '#c8cdd2',
@@ -449,6 +504,7 @@
     todayLabel: $('todayLabel'),
     syncBadge: $('syncBadge'),
     syncBtn: $('syncBtn'),
+    authSlot: $('authSlot'),
     logText: $('logText'),
     logHint: $('logHint'),
     micBtn: $('micBtn'),
@@ -470,6 +526,8 @@
   const charts = { focus: null, apps: null };
   let chartsReady = false;
   let syncing = false;
+  let currentUser = null;
+  let gisPromise = null;
 
   /* ------------------------------------------------------------------ */
   /* small helpers                                                       */
@@ -532,6 +590,24 @@
     }, 4200);
   }
 
+  /* ------------------------------------------------------------------ */
+  /* http                                                                */
+  /* ------------------------------------------------------------------ */
+
+  // Carries the HTTP status so callers can distinguish 401 from a network blip.
+  function ApiError(message, status) {
+    this.name = 'ApiError';
+    this.message = message;
+    this.status = status;
+    if (Error.captureStackTrace) Error.captureStackTrace(this, ApiError);
+  }
+  ApiError.prototype = Object.create(Error.prototype);
+  ApiError.prototype.constructor = ApiError;
+
+  function isUnauthorized(err) {
+    return Boolean(err) && err.name === 'ApiError' && err.status === 401;
+  }
+
   async function readError(response) {
     try {
       const body = await response.text();
@@ -548,14 +624,40 @@
     }
   }
 
-  async function postJson(url, body) {
-    const response = await fetch(url, {
+  async function requestJson(url, options) {
+    const supplied = options || {};
+    const init = {
+      method: supplied.method || 'GET',
+      // Cookie-based session: same-origin fetch sends and stores it.
+      credentials: 'same-origin',
+      headers: Object.assign({ accept: 'application/json' }, supplied.headers || {})
+    };
+    if (supplied.body !== undefined) init.body = supplied.body;
+
+    const response = await fetch(url, init);
+
+    if (!response.ok) {
+      throw new ApiError(await readError(response), response.status);
+    }
+
+    if (response.status === 204) return null;
+
+    const text = await response.text();
+    if (!text) return null;
+
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      throw new ApiError('unexpected non-JSON response', response.status);
+    }
+  }
+
+  function postJson(url, body) {
+    return requestJson(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!response.ok) throw new Error(await readError(response));
-    return response.json();
   }
 
   function readFileAsDataUrl(file) {
@@ -565,6 +667,167 @@
       reader.onerror = () => reject(new Error('could not read the image file'));
       reader.readAsDataURL(file);
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* auth                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function setWhenSignedOut() {
+    currentUser = null;
+    clearCache();
+  }
+
+  function googleClientId() {
+    const meta = document.querySelector('meta[name="google-client-id"]');
+    const value = meta && meta.getAttribute('content');
+    return value && value.trim() ? value.trim() : '';
+  }
+
+  function loadGis() {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      return Promise.resolve(true);
+    }
+    if (gisPromise) return gisPromise;
+
+    gisPromise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = GIS_SRC;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve(Boolean(window.google && window.google.accounts && window.google.accounts.id));
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+
+    return gisPromise;
+  }
+
+  async function mountSignInButton() {
+    const slot = dom.authSlot;
+    slot.textContent = '';
+
+    const clientId = googleClientId();
+    if (!clientId) {
+      slot.appendChild(make('span', 'auth-note', 'Set the google-client-id meta tag to enable sign-in'));
+      return;
+    }
+
+    const ready = await loadGis();
+    if (!ready) {
+      slot.appendChild(make('span', 'auth-note', 'Google sign-in could not load'));
+      return;
+    }
+
+    // The slot may have been rewritten while the script was loading.
+    if (currentUser) return;
+
+    slot.textContent = '';
+
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: handleCredential,
+      auto_select: false,
+      cancel_on_tap_outside: true
+    });
+
+    const holder = make('div', 'gsi-holder');
+    slot.appendChild(holder);
+
+    window.google.accounts.id.renderButton(holder, {
+      type: 'standard',
+      theme: 'filled_black',
+      size: 'medium',
+      shape: 'pill',
+      text: 'signin_with',
+      logo_alignment: 'left'
+    });
+  }
+
+  function renderAuth() {
+    const slot = dom.authSlot;
+    slot.textContent = '';
+
+    if (!currentUser) {
+      mountSignInButton();
+      return;
+    }
+
+    const label = currentUser.name || currentUser.email || 'signed in';
+    const chip = make('span', 'user-chip');
+    chip.title = currentUser.email || label;
+    chip.appendChild(make('span', 'user-name', truncate(label, 22)));
+    slot.appendChild(chip);
+
+    const out = make('button', 'btn small', 'Sign out');
+    out.type = 'button';
+    out.addEventListener('click', () => {
+      signOut();
+    });
+    slot.appendChild(out);
+  }
+
+  async function handleCredential(response) {
+    const idToken = response && response.credential;
+    if (!idToken) {
+      toast('Google did not return an id token', 'err');
+      return;
+    }
+
+    try {
+      const user = await postJson('/api/auth/google', { id_token: idToken });
+      currentUser = user;
+      renderAuth();
+      toast('Signed in as ' + (user.email || user.name || 'you'), 'ok');
+      await syncNow({ silent: true });
+    } catch (err) {
+      toast('Sign-in failed: ' + err.message, 'err');
+      console.warn('life.sys: sign-in failed', err);
+    }
+  }
+
+  async function refreshAuth() {
+    try {
+      const user = await requestJson('/api/auth/me');
+      currentUser = user;
+    } catch (err) {
+      currentUser = null;
+      if (!isUnauthorized(err)) {
+        console.warn('life.sys: auth check failed', err);
+      }
+    }
+    renderAuth();
+    return currentUser;
+  }
+
+  async function signOut() {
+    try {
+      await requestJson('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.warn('life.sys: sign-out failed', err);
+    }
+
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      try {
+        window.google.accounts.id.disableAutoSelect();
+      } catch (inner) {
+        /* best effort */
+      }
+    }
+
+    setWhenSignedOut();
+    renderAuth();
+    renderAll({});
+    setBadge('signed out', '');
+    toast('Signed out');
+  }
+
+  function handleSessionLost(message) {
+    setWhenSignedOut();
+    renderAuth();
+    renderAll({});
+    setBadge('sign in', 'warn');
+    toast(message || 'Session expired — sign in again', 'err');
   }
 
   /* ------------------------------------------------------------------ */
@@ -612,7 +875,8 @@
   function focusOption(rows) {
     const byHour = new Map();
     rows.forEach((row) => {
-      byHour.set(Math.trunc(finiteOrNull(row.hour_slot) === null ? 0 : finiteOrNull(row.hour_slot)), row);
+      const slot = finiteOrNull(row.hour_slot);
+      byHour.set(Math.trunc(slot === null ? 0 : slot), row);
     });
 
     const hours = [];
@@ -906,6 +1170,14 @@
     }
   }
 
+  function clearCache() {
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch (err) {
+      /* nothing useful to do */
+    }
+  }
+
   /* ------------------------------------------------------------------ */
   /* sync                                                                */
   /* ------------------------------------------------------------------ */
@@ -914,23 +1186,29 @@
     const silent = Boolean(options && options.silent);
     if (syncing) return;
 
+    if (!currentUser) {
+      setBadge('sign in', 'warn');
+      return;
+    }
+
     syncing = true;
     dom.syncBtn.disabled = true;
     setBadge('syncing\u2026', 'busy');
 
     try {
-      const response = await fetch('/api/sync', { headers: { accept: 'application/json' } });
-      if (!response.ok) throw new Error(await readError(response));
-
-      const payload = await response.json();
+      const payload = await requestJson('/api/sync');
       saveCache(payload);
       renderAll(payload);
       setBadge('synced ' + timeLabel(payload && payload.server_time), 'ok');
       if (!silent) toast('Synced');
     } catch (err) {
-      setBadge('offline', 'err');
-      if (!silent) toast('Sync failed: ' + err.message, 'err');
-      console.warn('life.sys: sync failed', err);
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        setBadge('offline', 'err');
+        if (!silent) toast('Sync failed: ' + err.message, 'err');
+        console.warn('life.sys: sync failed', err);
+      }
     } finally {
       syncing = false;
       dom.syncBtn.disabled = false;
@@ -946,6 +1224,11 @@
     if (!text) {
       toast('Write or dictate something first', 'err');
       dom.logText.focus();
+      return;
+    }
+
+    if (!currentUser) {
+      toast('Sign in before logging', 'err');
       return;
     }
 
@@ -968,8 +1251,13 @@
 
       await syncNow({ silent: true });
     } catch (err) {
-      dom.logHint.textContent = 'failed';
-      toast('Log failed: ' + err.message, 'err');
+      if (isUnauthorized(err)) {
+        dom.logHint.textContent = 'sign in';
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        dom.logHint.textContent = 'failed';
+        toast('Log failed: ' + err.message, 'err');
+      }
     } finally {
       dom.sendBtn.disabled = false;
     }
@@ -983,6 +1271,13 @@
     const input = event.target;
     const file = input && input.files && input.files[0];
     if (!file) return;
+
+    if (!currentUser) {
+      dom.wbHint.textContent = 'sign in';
+      toast('Sign in before uploading', 'err');
+      input.value = '';
+      return;
+    }
 
     const MAX_BYTES = 8 * 1024 * 1024;
     if (file.size > MAX_BYTES) {
@@ -1018,8 +1313,13 @@
 
       await syncNow({ silent: true });
     } catch (err) {
-      dom.wbHint.textContent = 'failed';
-      toast('Upload failed: ' + err.message, 'err');
+      if (isUnauthorized(err)) {
+        dom.wbHint.textContent = 'sign in';
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        dom.wbHint.textContent = 'failed';
+        toast('Upload failed: ' + err.message, 'err');
+      }
     } finally {
       input.value = '';
     }
@@ -1120,13 +1420,16 @@
     });
   }
 
-  function bootstrap() {
+  async function bootstrap() {
     dom.todayLabel.textContent = 'Asia/Kolkata \u00b7 ' + kolkataDate();
 
     initCharts();
     setupSpeech();
     wireEvents();
 
+    // Paint the cache instantly, then confirm the session. If the session is
+    // gone the cache is dropped below, so a stale previous-user view is only
+    // visible for as long as the /api/auth/me round-trip takes.
     const cached = loadCache();
     if (cached) {
       renderAll(cached.payload);
@@ -1136,8 +1439,15 @@
       setBadge('not synced', '');
     }
 
-    // Refresh in the background; cached data is already on screen.
-    syncNow({ silent: true });
+    const user = await refreshAuth();
+
+    if (user) {
+      await syncNow({ silent: true });
+    } else {
+      clearCache();
+      renderAll({});
+      setBadge('sign in', 'warn');
+    }
   }
 
   if (document.readyState === 'loading') {
