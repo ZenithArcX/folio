@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
 
 mod ingest;
+mod notes;
 mod sync;
 
 #[tokio::main]
@@ -45,7 +46,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to enable foreign_keys")?;
 
-    // Run migrations.
+    // Run migrations (this picks up migrations/002_notes.sql automatically).
     sqlx::migrate!()
         .run(&pool)
         .await
@@ -61,6 +62,12 @@ async fn main() -> anyhow::Result<()> {
             "/api/wellbeing-screenshot",
             post(ingest::post_wellbeing_screenshot),
         )
+        .route(
+            "/api/notes",
+            get(notes::get_notes).post(notes::post_notes),
+        )
+        .route("/api/day", get(notes::get_day))
+        .route("/api/stats", get(notes::get_stats))
         .with_state(pool);
 
     let bind_addr = std::env::var("BIND_ADDR")

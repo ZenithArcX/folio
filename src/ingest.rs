@@ -27,7 +27,20 @@ const DEFAULT_MODEL: &str = "gemini-3.5-flash-lite";
 
 const GEMINI_ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
-const UPSTREAM_TIMEOUT_SECS: u64 = 45;
+/// Upper bound for the TCP/TLS handshake with Gemini.
+const UPSTREAM_CONNECT_TIMEOUT_SECS: u64 = 5;
+
+/// Upper bound for a single Gemini request, including the response body.
+const UPSTREAM_TIMEOUT_SECS: u64 = 25;
+
+/// Delay before retry N: 250ms, then 750ms.
+const RETRY_BACKOFF_MS: [u64; 2] = [250, 750];
+
+/// One initial attempt plus one attempt per backoff entry.
+const MAX_ATTEMPTS: usize = RETRY_BACKOFF_MS.len() + 1;
+
+/// Longest error excerpt forwarded to logs or clients.
+const ERROR_EXCERPT_CHARS: usize = 200;
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -55,7 +68,7 @@ impl ApiError {
         }
     }
 
-    fn upstream(message: impl Into<String>) -> Self {
+    pub(crate) fn upstream(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_GATEWAY,
             message: message.into(),
@@ -284,7 +297,7 @@ where
 // ---------------------------------------------------------------------------
 
 /// Resolves `(api_key, model)` from the environment.
-fn gemini_config() -> Result<(String, String), ApiError> {
+pub(crate) fn gemini_config() -> Result<(String, String), ApiError> {
     let api_key = std::env::var("GEMINI_API_KEY")
         .map_err(|_| ApiError::internal("missing Gemini API key: set GEMINI_API_KEY"))?;
     let api_key = api_key.trim().to_string();
@@ -428,7 +441,7 @@ fn resolve_times(
 }
 
 /// `log_date` as `YYYY-MM-DD`, defaulting to today in Asia/Kolkata.
-fn resolve_log_date(log_date: Option<&str>) -> Result<String, ApiError> {
+pub(crate) fn resolve_log_date(log_date: Option<&str>) -> Result<String, ApiError> {
     match log_date.map(str::trim).filter(|raw| !raw.is_empty()) {
         Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d")
             .map(|date| date.format("%Y-%m-%d").to_string())
@@ -475,6 +488,7 @@ fn http_client() -> Result<&'static reqwest::Client, ApiError> {
     }
 
     let built = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(UPSTREAM_CONNECT_TIMEOUT_SECS))
         .timeout(Duration::from_secs(UPSTREAM_TIMEOUT_SECS))
         .build()
         .map_err(|err| ApiError::internal(format!("failed to build HTTP client: {err}")))?;
@@ -488,39 +502,176 @@ fn http_client() -> Result<&'static reqwest::Client, ApiError> {
 }
 
 // ---------------------------------------------------------------------------
+// Secret redaction
+//
+// The Gemini URL carries the API key as `?key=...`, and `reqwest::Error`
+// renders that URL in its `Display` / `source` output. Every string that can
+// reach a log line or an API response is therefore passed through
+// `redact_secrets` first.
+// ---------------------------------------------------------------------------
+
+/// Replaces URL-like tokens (which may embed `?key=...`) with `[redacted]`.
+fn redact_secrets(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+
+    for (index, token) in input.split_whitespace().enumerate() {
+        if index > 0 {
+            output.push(' ');
+        }
+
+        let lowered = token.to_ascii_lowercase();
+        if token.contains("://") || lowered.contains("key=") {
+            output.push_str("[redacted]");
+        } else {
+            output.push_str(token);
+        }
+    }
+
+    output
+}
+
+/// Describes a transport failure without ever echoing the request URL.
+fn describe_transport_error(err: &reqwest::Error) -> String {
+    let kind = if err.is_timeout() {
+        "timeout"
+    } else if err.is_connect() {
+        "connection error"
+    } else if err.is_decode() {
+        "decode error"
+    } else if err.is_body() {
+        "body error"
+    } else if err.is_redirect() {
+        "redirect error"
+    } else {
+        "transport error"
+    };
+
+    let mut detail = err.to_string();
+    if let Some(source) = std::error::Error::source(err) {
+        detail.push_str(": ");
+        detail.push_str(&source.to_string());
+    }
+
+    let redacted = redact_secrets(truncate_chars(&detail, 180));
+
+    if redacted.is_empty() {
+        kind.to_string()
+    } else {
+        format!("{kind}: {redacted}")
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Gemini call (shared by text extraction and screenshot OCR)
 // ---------------------------------------------------------------------------
 
+/// Status codes that indicate a transient upstream problem worth retrying.
+fn is_retryable_status(status: StatusCode) -> bool {
+    matches!(status.as_u16(), 429 | 502 | 503 | 504)
+}
+
+/// Sleeps for the backoff window associated with `attempt`.
+async fn backoff(attempt: usize) {
+    if let Some(delay_ms) = RETRY_BACKOFF_MS.get(attempt) {
+        tokio::time::sleep(Duration::from_millis(*delay_ms)).await;
+    }
+}
+
 /// POSTs `body` to `models/{model}:generateContent` and returns the text of
 /// the first candidate's parts.
-async fn call_gemini(api_key: &str, model: &str, body: Value) -> Result<String, ApiError> {
+///
+/// Retries up to twice (250ms, then 750ms) on transport failures and on
+/// 429/502/503/504. The request URL carries the API key in its query string,
+/// so it is never logged and never included in an error string.
+pub(crate) async fn call_gemini(
+    api_key: &str,
+    model: &str,
+    body: Value,
+) -> Result<String, ApiError> {
     let url = format!("{GEMINI_ENDPOINT}/{model}:generateContent");
-
     let client = http_client()?;
 
-    let response = client
-        .post(&url)
-        .query(&[("key", api_key)])
-        .json(&body)
-        .send()
-        .await
-        .map_err(|err| ApiError::upstream(format!("gemini request failed: {err}")))?;
+    let mut attempt: usize = 0;
 
-    let status = response.status();
-    let raw_body = response
-        .text()
-        .await
-        .map_err(|err| ApiError::upstream(format!("failed to read gemini response: {err}")))?;
+    loop {
+        let is_final_attempt = attempt + 1 >= MAX_ATTEMPTS;
 
-    if !status.is_success() {
-        return Err(ApiError::upstream(format!(
-            "gemini returned HTTP {}: {}",
-            status.as_u16(),
-            truncate_chars(&raw_body, 400)
-        )));
+        let sent = client
+            .post(&url)
+            .query(&[("key", api_key)])
+            .json(&body)
+            .send()
+            .await;
+
+        let response = match sent {
+            Ok(response) => response,
+            Err(err) => {
+                let detail = describe_transport_error(&err);
+
+                if is_final_attempt {
+                    let message = format!(
+                        "gemini request failed after {} attempts: {detail}",
+                        attempt + 1
+                    );
+                    tracing::error!(attempt = attempt + 1, "{message}");
+                    return Err(ApiError::upstream(message));
+                }
+
+                tracing::warn!(
+                    attempt = attempt + 1,
+                    "gemini request failed, retrying: {detail}"
+                );
+                backoff(attempt).await;
+                attempt += 1;
+                continue;
+            }
+        };
+
+        let status = response.status();
+
+        if status.is_success() {
+            let raw_body = response.text().await.map_err(|err| {
+                ApiError::upstream(format!(
+                    "failed to read gemini response: {}",
+                    describe_transport_error(&err)
+                ))
+            })?;
+            return candidate_text(&raw_body);
+        }
+
+        if is_retryable_status(status) && !is_final_attempt {
+            tracing::warn!(
+                status = status.as_u16(),
+                attempt = attempt + 1,
+                "gemini returned a retryable status, retrying"
+            );
+            // Drain the body so the connection can go back to the pool.
+            let _ = response.bytes().await;
+            backoff(attempt).await;
+            attempt += 1;
+            continue;
+        }
+
+        let raw_body = match response.text().await {
+            Ok(text) => text,
+            Err(err) => describe_transport_error(&err),
+        };
+        let excerpt = redact_secrets(truncate_chars(&raw_body, ERROR_EXCERPT_CHARS));
+
+        let message = format!("gemini returned HTTP {}: {excerpt}", status.as_u16());
+        tracing::error!(
+            status = status.as_u16(),
+            attempt = attempt + 1,
+            "{message}"
+        );
+
+        return Err(ApiError::upstream(message));
     }
+}
 
-    let envelope: Value = serde_json::from_str(&raw_body)
+/// Extracts the first candidate's text from a Gemini `generateContent` body.
+fn candidate_text(raw_body: &str) -> Result<String, ApiError> {
+    let envelope: Value = serde_json::from_str(raw_body)
         .map_err(|err| ApiError::upstream(format!("invalid gemini envelope JSON: {err}")))?;
 
     match collect_parts_text(&envelope) {
@@ -563,7 +714,7 @@ fn collect_parts_text(envelope: &Value) -> Option<String> {
 }
 
 /// Defensively strips ``` / ```json fences the model may still emit.
-fn strip_code_fences(input: &str) -> &str {
+pub(crate) fn strip_code_fences(input: &str) -> &str {
     let mut text = input.trim();
 
     if let Some(rest) = text
@@ -1023,7 +1174,7 @@ async fn persist_wellbeing(
 }
 
 /// Char-safe truncation that never splits a UTF-8 sequence.
-fn truncate_chars(input: &str, max_chars: usize) -> &str {
+pub(crate) fn truncate_chars(input: &str, max_chars: usize) -> &str {
     match input.char_indices().nth(max_chars) {
         Some((index, _)) => &input[..index],
         None => input,
