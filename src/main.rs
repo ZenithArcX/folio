@@ -1,9 +1,14 @@
 use std::net::SocketAddr;
 
 use anyhow::Context;
-use axum::{routing::get, Json, Router};
+use axum::{
+    routing::{get, post},
+    Json, Router,
+};
 use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
+
+mod ingest;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -43,7 +48,10 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to run database migrations")?;
 
-    let app = Router::new().route("/healthz", get(healthz));
+    let app = Router::new()
+        .route("/healthz", get(healthz))
+        .route("/api/log", post(ingest::post_log))
+        .with_state(pool);
 
     let bind_addr = std::env::var("BIND_ADDR")
         .unwrap_or_else(|_| "127.0.0.1:8080".to_string());
