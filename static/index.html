@@ -23,6 +23,7 @@
     --muted: #7a8288;
     --accent: #7c9f7e;
     --warn: #9a8663;
+    --red: #b08a72;
     --line: rgba(200, 205, 210, 0.09);
     --radius: 12px;
   }
@@ -180,6 +181,7 @@
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 10px;
+    flex-wrap: wrap;
   }
 
   .card-head h2 {
@@ -230,6 +232,12 @@
 
   .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
+  .btn.active {
+    border-color: rgba(124, 159, 126, 0.6);
+    background: rgba(124, 159, 126, 0.16);
+    color: #d6e3d7;
+  }
+
   .btn.listening { border-color: var(--warn); color: var(--warn); }
 
   .btn:focus-visible,
@@ -255,6 +263,36 @@
 
   textarea::placeholder { color: #5f676d; }
   textarea:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
+
+  .text-input {
+    width: 100%;
+    background: #15181b;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .text-input::placeholder { color: #5f676d; }
+  .text-input:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
+
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .check input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
 
   .filebtn {
     position: relative;
@@ -305,6 +343,8 @@
     overflow-y: auto;
   }
 
+  .list.compact { max-height: 220px; }
+
   .list li {
     display: flex;
     align-items: baseline;
@@ -346,11 +386,152 @@
     white-space: nowrap;
   }
 
+  .tag.note { color: #9fb59f; }
+  .tag.idea { color: #b9b39a; }
+  .tag.book { color: #a9a4bd; }
+
   .empty {
     color: var(--muted);
     font-size: 13px;
     padding: 10px 2px;
     list-style: none;
+  }
+
+  /* ---------- calendar & diary ---------- */
+
+  .calendar-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .cal-month-label {
+    font-size: 13px;
+    color: var(--text);
+    min-width: 120px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 10px;
+  }
+
+  .cal-weekday {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-transform: uppercase;
+    padding: 4px 0;
+  }
+
+  .cal-blank { height: 34px; }
+
+  .cal-day {
+    appearance: none;
+    border: 1px solid transparent;
+    background: var(--card-2);
+    color: var(--text);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 12px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cal-day:hover { border-color: rgba(124, 159, 126, 0.35); }
+  .cal-day:focus-visible { outline: 2px solid rgba(124, 159, 126, 0.5); outline-offset: 1px; }
+
+  .cal-day.has-data::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(124, 159, 126, 0.7);
+  }
+
+  .cal-day.today { border-color: rgba(124, 159, 126, 0.35); }
+
+  .cal-day.selected {
+    border-color: rgba(124, 159, 126, 0.75);
+    background: rgba(124, 159, 126, 0.14);
+    color: #d6e3d7;
+  }
+
+  .day-panel {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .mode-toggle { display: inline-flex; gap: 6px; }
+
+  .day-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .chip {
+    font-size: 11px;
+    color: var(--text);
+    border: 1px solid var(--line);
+    background: var(--card-2);
+    border-radius: 999px;
+    padding: 3px 9px;
+    white-space: nowrap;
+  }
+
+  .diary-sub {
+    margin: 12px 0 6px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .diary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+
+  .diary-item {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 7px 10px;
+    background: var(--card-2);
+    border: 1px solid rgba(200, 205, 210, 0.05);
+    border-radius: 8px;
+  }
+
+  .diary-time {
+    flex: 0 0 48px;
+    font-size: 12px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
   }
 
   /* ---------- toast ---------- */
@@ -394,7 +575,8 @@
   </div>
   <div class="topbar-actions">
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
-    <button class="btn" id="syncBtn" type="button">Sync</button>
+    <button class="btn small" id="syncBtn" type="button">Sync</button>
+    <button class="btn small" id="backupBtn" type="button" title="Backup to Google Drive">Backup</button>
     <span class="auth-slot" id="authSlot"></span>
   </div>
 </header>
@@ -427,7 +609,30 @@
     </div>
   </section>
 
-  <section class="grid charts" aria-label="Charts">
+  <section class="card" aria-labelledby="notesHeading">
+    <div class="card-head">
+      <h2 id="notesHeading">Notes</h2>
+      <span class="hint" id="notesHint">saves to today</span>
+    </div>
+    <label class="sr-only" for="noteText">Note</label>
+    <textarea id="noteText" spellcheck="true" placeholder="Something worth remembering…"></textarea>
+    <div class="row">
+      <label class="sr-only" for="noteTags">Tags</label>
+      <input id="noteTags" class="text-input" type="text" placeholder="tags, comma separated" />
+    </div>
+    <div class="row">
+      <label class="check">
+        <input id="noteMemory" type="checkbox" />
+        <span>Memory of the Day</span>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn" id="noteSaveBtn" type="button">Save</button>
+      <button class="btn primary" id="noteSummarizeBtn" type="button">Summarize &amp; Save</button>
+    </div>
+  </section>
+
+  <section class="grid charts" aria-label="Daily charts">
     <div class="card">
       <div class="card-head">
         <h2>Hourly focus &amp; energy</h2>
@@ -441,6 +646,50 @@
         <span class="hint" id="appsHint">today</span>
       </div>
       <div class="chart" id="chartApps" role="img" aria-label="Digital wellbeing minutes by app"></div>
+    </div>
+  </section>
+
+  <section class="grid charts" aria-label="Analytics charts">
+    <div class="card">
+      <div class="card-head">
+        <h2>Red vs Green</h2>
+        <span class="hint">total hours</span>
+      </div>
+      <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Daily balance</h2>
+        <span class="hint">recent days</span>
+      </div>
+      <div class="chart" id="chartStats" role="img" aria-label="Daily green and red hours"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="calendarHeading">
+    <div class="card-head">
+      <h2 id="calendarHeading">Calendar</h2>
+      <span class="hint" id="calendarHint">tap a day to inspect</span>
+    </div>
+
+    <div class="calendar-toolbar">
+      <button class="btn small" id="calPrev" type="button" aria-label="Previous month">‹</button>
+      <span class="cal-month-label" id="calMonthLabel">—</span>
+      <button class="btn small" id="calNext" type="button" aria-label="Next month">›</button>
+      <button class="btn small" id="calToday" type="button">Today</button>
+    </div>
+
+    <div class="cal-grid" id="calGrid" aria-label="Month grid"></div>
+
+    <div class="day-panel">
+      <div class="card-head">
+        <h2 id="dayDate">Select a day</h2>
+        <div class="mode-toggle" role="tablist" aria-label="Day view mode">
+          <button class="btn small active" id="modeDashBtn" type="button" role="tab" aria-selected="true">Dashboard</button>
+          <button class="btn small" id="modeDiaryBtn" type="button" role="tab" aria-selected="false">Diary</button>
+        </div>
+      </div>
+      <div id="dayContent"></div>
     </div>
   </section>
 
@@ -480,17 +729,24 @@
   /* constants                                                           */
   /* ------------------------------------------------------------------ */
 
-  // Cache namespace. Not a secret: this is a localStorage key that ships with
-  // the bundle, so it is deliberately named after what it holds.
+  // Cache namespace. Not a secret: this is a localStorage key that ships
+  // with the bundle, so it is deliberately named after what it holds.
   const STORE_KEY = 'lifesys.sync.v1';
   const KOLKATA_OFFSET_MS = 19800000; // UTC+05:30, no DST
 
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
 
   const COLORS = {
     text: '#c8cdd2',
     muted: '#7a8288',
     accent: '#7c9f7e',
+    red: '#b08a72',
     card: '#1a1d21',
     cardSoft: '#1f2328',
     grid: 'rgba(200, 205, 210, 0.07)',
@@ -504,6 +760,7 @@
     todayLabel: $('todayLabel'),
     syncBadge: $('syncBadge'),
     syncBtn: $('syncBtn'),
+    backupBtn: $('backupBtn'),
     authSlot: $('authSlot'),
     logText: $('logText'),
     logHint: $('logHint'),
@@ -511,8 +768,16 @@
     sendBtn: $('sendBtn'),
     wbInput: $('wbInput'),
     wbHint: $('wbHint'),
+    noteText: $('noteText'),
+    noteTags: $('noteTags'),
+    noteMemory: $('noteMemory'),
+    noteSaveBtn: $('noteSaveBtn'),
+    noteSummarizeBtn: $('noteSummarizeBtn'),
+    notesHint: $('notesHint'),
     chartFocus: $('chartFocus'),
     chartApps: $('chartApps'),
+    chartRedGreen: $('chartRedGreen'),
+    chartStats: $('chartStats'),
     hourList: $('hourList'),
     ideaList: $('ideaList'),
     bookList: $('bookList'),
@@ -520,14 +785,36 @@
     ideasCount: $('ideasCount'),
     booksCount: $('booksCount'),
     appsHint: $('appsHint'),
+    calPrev: $('calPrev'),
+    calNext: $('calNext'),
+    calToday: $('calToday'),
+    calMonthLabel: $('calMonthLabel'),
+    calGrid: $('calGrid'),
+    dayDate: $('dayDate'),
+    dayContent: $('dayContent'),
+    modeDashBtn: $('modeDashBtn'),
+    modeDiaryBtn: $('modeDiaryBtn'),
     toast: $('toast')
   };
 
-  const charts = { focus: null, apps: null };
+  const charts = { focus: null, apps: null, redGreen: null, stats: null };
   let chartsReady = false;
   let syncing = false;
   let currentUser = null;
   let gisPromise = null;
+  let driveTokenClient = null;
+  let driveTokenResolve = null;
+  let driveTokenReject = null;
+
+  let syncPayload = {};
+  let notesIndex = [];
+  let statsDays = [];
+  let datesWithData = new Set();
+
+  let selectedDate = null;
+  let dayData = null;
+  let dayViewMode = 'dashboard';
+  let calendarCursor = null;
 
   /* ------------------------------------------------------------------ */
   /* small helpers                                                       */
@@ -552,8 +839,17 @@
     return Number.isFinite(number) ? number : null;
   }
 
+  function pad2(value) {
+    return value < 10 ? '0' + value : String(value);
+  }
+
   function kolkataDate() {
     return new Date(Date.now() + KOLKATA_OFFSET_MS).toISOString().slice(0, 10);
+  }
+
+  function kolkataNowParts() {
+    const now = new Date(Date.now() + KOLKATA_OFFSET_MS);
+    return { y: now.getUTCFullYear(), m: now.getUTCMonth() };
   }
 
   function kolkataDateOf(iso) {
@@ -568,10 +864,15 @@
     return new Date(parsed + KOLKATA_OFFSET_MS).toISOString().slice(11, 16);
   }
 
+  function hhmmOf(iso) {
+    const label = timeLabel(iso);
+    return label === '--:--' ? null : label;
+  }
+
   function hourLabel(slot) {
     const number = finiteOrNull(slot);
     const safe = number === null ? 0 : Math.min(23, Math.max(0, Math.trunc(number)));
-    return String(safe).padStart(2, '0') + ':00';
+    return pad2(safe) + ':00';
   }
 
   function setBadge(text, state) {
@@ -672,11 +973,6 @@
   /* ------------------------------------------------------------------ */
   /* auth                                                                */
   /* ------------------------------------------------------------------ */
-
-  function setWhenSignedOut() {
-    currentUser = null;
-    clearCache();
-  }
 
   function googleClientId() {
     const meta = document.querySelector('meta[name="google-client-id"]');
@@ -779,7 +1075,7 @@
       currentUser = user;
       renderAuth();
       toast('Signed in as ' + (user.email || user.name || 'you'), 'ok');
-      await syncNow({ silent: true });
+      await refreshAll({ silent: true });
     } catch (err) {
       toast('Sign-in failed: ' + err.message, 'err');
       console.warn('life.sys: sign-in failed', err);
@@ -815,19 +1111,118 @@
       }
     }
 
-    setWhenSignedOut();
+    currentUser = null;
+    resetAllViews('signed out');
     renderAuth();
-    renderAll({});
-    setBadge('signed out', '');
     toast('Signed out');
   }
 
   function handleSessionLost(message) {
-    setWhenSignedOut();
+    currentUser = null;
+    resetAllViews('sign in');
     renderAuth();
-    renderAll({});
-    setBadge('sign in', 'warn');
     toast(message || 'Session expired — sign in again', 'err');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* drive backup                                                        */
+  /* ------------------------------------------------------------------ */
+
+  function ensureDriveTokenClient(clientId) {
+    if (driveTokenClient) return driveTokenClient;
+    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+      return null;
+    }
+
+    driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: DRIVE_SCOPE,
+      callback: function (response) {
+        const resolve = driveTokenResolve;
+        const reject = driveTokenReject;
+        driveTokenResolve = null;
+        driveTokenReject = null;
+        if (!resolve) return;
+        if (response && response.access_token) {
+          resolve(response.access_token);
+        } else {
+          reject(new Error((response && response.error) || 'no access token'));
+        }
+      },
+      error_callback: function (err) {
+        const reject = driveTokenReject;
+        driveTokenResolve = null;
+        driveTokenReject = null;
+        if (reject) {
+          reject(new Error((err && (err.message || err.type)) || 'token request failed'));
+        }
+      }
+    });
+
+    return driveTokenClient;
+  }
+
+  function requestDriveToken(prompt) {
+    const clientId = googleClientId();
+    if (!clientId) return Promise.reject(new Error('missing GOOGLE_CLIENT_ID'));
+
+    const client = ensureDriveTokenClient(clientId);
+    if (!client) return Promise.reject(new Error('Google OAuth is not available'));
+
+    return new Promise((resolve, reject) => {
+      driveTokenResolve = resolve;
+      driveTokenReject = reject;
+      try {
+        client.requestAccessToken({ prompt: prompt || '' });
+      } catch (err) {
+        driveTokenResolve = null;
+        driveTokenReject = null;
+        reject(err);
+      }
+    });
+  }
+
+  async function backupToDrive() {
+    if (!currentUser) {
+      toast('Sign in before backing up', 'err');
+      return;
+    }
+
+    if (!googleClientId()) {
+      toast('Set the google-client-id meta tag first', 'err');
+      return;
+    }
+
+    const ready = await loadGis();
+    if (!ready) {
+      toast('Google sign-in could not load', 'err');
+      return;
+    }
+
+    dom.backupBtn.disabled = true;
+    toast('Preparing backup…');
+
+    try {
+      let accessToken = null;
+      try {
+        accessToken = await requestDriveToken('');
+      } catch (firstErr) {
+        accessToken = await requestDriveToken('consent');
+      }
+
+      const result = await postJson('/api/drive/backup', { access_token: accessToken });
+      const bytes = finiteOrNull(result && result.bytes) || 0;
+      toast('Backed up ' + bytes + ' bytes', 'ok');
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        toast('Backup failed: ' + err.message, 'err');
+        console.warn('life.sys: backup failed', err);
+      }
+    } finally {
+      dom.backupBtn.disabled = false;
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -837,21 +1232,26 @@
   function initCharts() {
     if (typeof window.echarts === 'undefined') {
       const note = make('p', 'empty', 'Charts unavailable — the ECharts CDN did not load.');
-      dom.chartFocus.appendChild(note);
-      dom.chartApps.appendChild(note.cloneNode(true));
+      ['chartFocus', 'chartApps', 'chartRedGreen', 'chartStats'].forEach((id) => {
+        const element = document.getElementById(id);
+        if (element) element.appendChild(note.cloneNode(true));
+      });
       return;
     }
 
     charts.focus = window.echarts.init(dom.chartFocus, null, { renderer: 'canvas' });
     charts.apps = window.echarts.init(dom.chartApps, null, { renderer: 'canvas' });
+    charts.redGreen = window.echarts.init(dom.chartRedGreen, null, { renderer: 'canvas' });
+    charts.stats = window.echarts.init(dom.chartStats, null, { renderer: 'canvas' });
     chartsReady = true;
 
     let frame = null;
     window.addEventListener('resize', () => {
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (charts.focus) charts.focus.resize();
-        if (charts.apps) charts.apps.resize();
+        ['focus', 'apps', 'redGreen', 'stats'].forEach((key) => {
+          if (charts[key]) charts[key].resize();
+        });
       });
     });
   }
@@ -869,6 +1269,14 @@
       xAxis: { show: false },
       yAxis: { show: false },
       series: []
+    };
+  }
+
+  function baseTooltip() {
+    return {
+      backgroundColor: COLORS.cardSoft,
+      borderColor: COLORS.tooltipBorder,
+      textStyle: { color: COLORS.text, fontSize: 12 }
     };
   }
 
@@ -895,13 +1303,10 @@
     return {
       animationDuration: 320,
       grid: { left: 34, right: 14, top: 30, bottom: 24 },
-      tooltip: {
+      tooltip: Object.assign({
         trigger: 'axis',
-        backgroundColor: COLORS.cardSoft,
-        borderColor: COLORS.tooltipBorder,
-        textStyle: { color: COLORS.text, fontSize: 12 },
         axisPointer: { type: 'line', lineStyle: { color: COLORS.axis } }
-      },
+      }, baseTooltip()),
       legend: {
         top: 0,
         right: 0,
@@ -953,7 +1358,7 @@
   }
 
   function minutesOf(row) {
-    const value = finiteOrNull(row.minutes);
+    const value = finiteOrNull(row && row.minutes);
     return value === null ? 0 : Math.max(0, Math.round(value));
   }
 
@@ -970,18 +1375,15 @@
     return {
       animationDuration: 320,
       grid: { left: 8, right: 46, top: 10, bottom: 8, containLabel: true },
-      tooltip: {
+      tooltip: Object.assign({
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: COLORS.cardSoft,
-        borderColor: COLORS.tooltipBorder,
-        textStyle: { color: COLORS.text, fontSize: 12 },
         formatter: (params) => {
           const item = Array.isArray(params) ? params[0] : params;
           if (!item) return '';
           return item.name + ': ' + item.value + ' min';
         }
-      },
+      }, baseTooltip()),
       xAxis: {
         type: 'value',
         axisLine: { show: false },
@@ -1011,6 +1413,131 @@
     };
   }
 
+  function redGreenOption(days) {
+    let green = 0;
+    let red = 0;
+
+    days.forEach((day) => {
+      green += finiteOrNull(day && day.green_hours) || 0;
+      red += finiteOrNull(day && day.red_hours) || 0;
+    });
+
+    if (green === 0 && red === 0) return emptyOption('No focus hours recorded yet');
+
+    const total = green + red;
+
+    return {
+      animationDuration: 320,
+      tooltip: Object.assign({
+        trigger: 'item',
+        formatter: (params) => params.name + ': ' + params.value + 'h (' + params.percent + '%)'
+      }, baseTooltip()),
+      legend: {
+        bottom: 0,
+        left: 'center',
+        itemWidth: 10,
+        itemHeight: 10,
+        data: ['Green', 'Red'],
+        textStyle: { color: COLORS.muted, fontSize: 11 }
+      },
+      graphic: [{
+        type: 'text',
+        left: 'center',
+        top: '42%',
+        silent: true,
+        style: {
+          text: total + 'h',
+          fill: COLORS.text,
+          fontSize: 18,
+          fontWeight: 600
+        }
+      }],
+      series: [{
+        type: 'pie',
+        radius: ['52%', '76%'],
+        center: ['50%', '46%'],
+        avoidLabelOverlap: true,
+        label: { show: false },
+        labelLine: { show: false },
+        data: [
+          { value: green, name: 'Green', itemStyle: { color: COLORS.accent } },
+          { value: red, name: 'Red', itemStyle: { color: COLORS.red } }
+        ]
+      }]
+    };
+  }
+
+  function statsBarOption(days) {
+    const recent = days
+      .filter((day) => day && day.log_date)
+      .slice(0, 14)
+      .slice()
+      .sort((a, b) => String(a.log_date).localeCompare(String(b.log_date)));
+
+    if (!recent.length) return emptyOption('No daily stats yet');
+
+    const labels = recent.map((day) => String(day.log_date).slice(5));
+    const green = recent.map((day) => finiteOrNull(day.green_hours) || 0);
+    const red = recent.map((day) => finiteOrNull(day.red_hours) || 0);
+
+    return {
+      animationDuration: 320,
+      grid: { left: 34, right: 14, top: 30, bottom: 40 },
+      tooltip: Object.assign({
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params) => {
+          if (!Array.isArray(params) || !params.length) return '';
+          const label = params[0].name;
+          const lines = [label];
+          params.forEach((item) => {
+            lines.push(item.marker + ' ' + item.seriesName + ': ' + item.value + 'h');
+          });
+          return lines.join('<br/>');
+        }
+      }, baseTooltip()),
+      legend: {
+        top: 0,
+        right: 0,
+        itemWidth: 10,
+        itemHeight: 10,
+        data: ['green', 'red'],
+        textStyle: { color: COLORS.muted, fontSize: 11 }
+      },
+      xAxis: {
+        type: 'category',
+        data: labels,
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: COLORS.axis } },
+        axisLabel: { color: COLORS.muted, fontSize: 10, interval: 0, rotate: 45 }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: { color: COLORS.muted, fontSize: 10 },
+        splitLine: { lineStyle: { color: COLORS.grid } }
+      },
+      series: [
+        {
+          name: 'green',
+          type: 'bar',
+          stack: 'hours',
+          data: green,
+          barMaxWidth: 16,
+          itemStyle: { color: COLORS.accent }
+        },
+        {
+          name: 'red',
+          type: 'bar',
+          stack: 'hours',
+          data: red,
+          barMaxWidth: 16,
+          itemStyle: { color: COLORS.red, borderRadius: [3, 3, 0, 0] }
+        }
+      ]
+    };
+  }
+
   function renderFocusChart(rows) {
     if (!chartsReady || !charts.focus) return;
     charts.focus.setOption(focusOption(rows), true);
@@ -1021,12 +1548,38 @@
     charts.apps.setOption(appsOption(rows), true);
   }
 
+  function renderAnalytics() {
+    if (!chartsReady) return;
+    if (charts.redGreen) {
+      charts.redGreen.setOption(redGreenOption(statsDays), true);
+    }
+    if (charts.stats) {
+      charts.stats.setOption(statsBarOption(statsDays), true);
+    }
+  }
+
   /* ------------------------------------------------------------------ */
   /* lists                                                               */
   /* ------------------------------------------------------------------ */
 
   function emptyItem(message) {
     return make('li', 'empty', message);
+  }
+
+  function entryItem(timeText, title, meta, tagText, tagClass) {
+    const item = make('li');
+    if (timeText) item.appendChild(make('span', 'hour', timeText));
+
+    const body = make('span', 'body');
+    body.appendChild(make('span', 'activity', truncate(title || '—', 110)));
+    if (meta) body.appendChild(make('span', 'meta', meta));
+    item.appendChild(body);
+
+    if (tagText) {
+      item.appendChild(make('span', 'tag' + (tagClass ? ' ' + tagClass : ''), tagText));
+    }
+
+    return item;
   }
 
   function renderHourList(rows) {
@@ -1111,17 +1664,17 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* rendering                                                           */
+  /* rendering — dashboard                                                */
   /* ------------------------------------------------------------------ */
 
   function renderAll(payload) {
-    const data = payload && typeof payload === 'object' ? payload : {};
+    syncPayload = payload && typeof payload === 'object' ? payload : {};
     const today = kolkataDate();
 
-    const hourly = Array.isArray(data.hourly_logs) ? data.hourly_logs : [];
-    const ideas = Array.isArray(data.ideas) ? data.ideas : [];
-    const books = Array.isArray(data.books) ? data.books : [];
-    const apps = Array.isArray(data.wellbeing_apps) ? data.wellbeing_apps : [];
+    const hourly = Array.isArray(syncPayload.hourly_logs) ? syncPayload.hourly_logs : [];
+    const ideas = Array.isArray(syncPayload.ideas) ? syncPayload.ideas : [];
+    const books = Array.isArray(syncPayload.books) ? syncPayload.books : [];
+    const apps = Array.isArray(syncPayload.wellbeing_apps) ? syncPayload.wellbeing_apps : [];
 
     const todayHours = hourly
       .filter((row) => row && row.log_date === today)
@@ -1179,7 +1732,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* sync                                                                */
+  /* sync + data refresh                                                 */
   /* ------------------------------------------------------------------ */
 
   async function syncNow(options) {
@@ -1212,6 +1765,479 @@
     } finally {
       syncing = false;
       dom.syncBtn.disabled = false;
+    }
+  }
+
+  async function refreshNotes(silent) {
+    try {
+      const response = await requestJson('/api/notes');
+      notesIndex = response && Array.isArray(response.notes) ? response.notes : [];
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+        return;
+      }
+      notesIndex = [];
+      if (!silent) toast('Notes unavailable: ' + err.message, 'err');
+    }
+  }
+
+  async function refreshStats(silent) {
+    try {
+      const response = await requestJson('/api/stats');
+      statsDays = response && Array.isArray(response.days) ? response.days : [];
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+        return;
+      }
+      statsDays = [];
+      if (!silent) toast('Stats unavailable: ' + err.message, 'err');
+    }
+    renderAnalytics();
+  }
+
+  async function refreshAll(options) {
+    const silent = Boolean(options && options.silent);
+    if (!currentUser) {
+      setBadge('sign in', 'warn');
+      return;
+    }
+
+    await syncNow({ silent: silent });
+    if (!currentUser) return;
+
+    await Promise.all([refreshNotes(silent), refreshStats(silent)]);
+    if (!currentUser) return;
+
+    buildDatesWithData();
+    renderCalendar();
+
+    if (selectedDate) {
+      await loadDay(selectedDate);
+    }
+  }
+
+  async function loadDay(iso) {
+    if (!iso) return;
+
+    dom.dayDate.textContent = iso;
+    dom.dayContent.textContent = '';
+    dom.dayContent.appendChild(make('p', 'empty', 'Loading…'));
+
+    if (!currentUser) {
+      dom.dayContent.textContent = '';
+      dom.dayContent.appendChild(make('p', 'empty', 'Sign in to view this day'));
+      return;
+    }
+
+    try {
+      const response = await requestJson('/api/day?date=' + encodeURIComponent(iso));
+      dayData = response;
+      renderDay();
+    } catch (err) {
+      dayData = null;
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+        return;
+      }
+      dom.dayContent.textContent = '';
+      dom.dayContent.appendChild(make('p', 'empty', 'Could not load this day: ' + err.message));
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* calendar                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function buildDatesWithData() {
+    const set = new Set();
+
+    statsDays.forEach((day) => {
+      if (day && day.log_date) set.add(day.log_date);
+    });
+
+    notesIndex.forEach((note) => {
+      if (note && note.log_date) set.add(note.log_date);
+    });
+
+    const hourly = Array.isArray(syncPayload.hourly_logs) ? syncPayload.hourly_logs : [];
+    hourly.forEach((row) => {
+      if (row && row.log_date) set.add(row.log_date);
+    });
+
+    const books = Array.isArray(syncPayload.books) ? syncPayload.books : [];
+    books.forEach((row) => {
+      if (row && row.log_date) set.add(row.log_date);
+    });
+
+    const apps = Array.isArray(syncPayload.wellbeing_apps) ? syncPayload.wellbeing_apps : [];
+    apps.forEach((row) => {
+      if (row && row.log_date) set.add(row.log_date);
+    });
+
+    const ideas = Array.isArray(syncPayload.ideas) ? syncPayload.ideas : [];
+    ideas.forEach((row) => {
+      const date = kolkataDateOf(row && row.created_at);
+      if (date) set.add(date);
+    });
+
+    datesWithData = set;
+  }
+
+  function renderCalendar() {
+    if (!calendarCursor) {
+      calendarCursor = kolkataNowParts();
+    }
+
+    const y = calendarCursor.y;
+    const m = calendarCursor.m;
+
+    dom.calMonthLabel.textContent = MONTH_NAMES[m] + ' ' + y;
+    dom.calGrid.textContent = '';
+
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((label) => {
+      dom.calGrid.appendChild(make('div', 'cal-weekday', label));
+    });
+
+    const firstWeekday = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    const monthDays = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const today = kolkataDate();
+
+    for (let i = 0; i < firstWeekday; i += 1) {
+      dom.calGrid.appendChild(make('div', 'cal-blank'));
+    }
+
+    for (let day = 1; day <= monthDays; day += 1) {
+      const iso = y + '-' + pad2(m + 1) + '-' + pad2(day);
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cal-day';
+      cell.textContent = String(day);
+      cell.setAttribute('aria-label', iso);
+      cell.setAttribute('aria-pressed', iso === selectedDate ? 'true' : 'false');
+
+      if (iso === today) cell.classList.add('today');
+      if (iso === selectedDate) cell.classList.add('selected');
+      if (datesWithData.has(iso)) cell.classList.add('has-data');
+
+      cell.addEventListener('click', () => {
+        selectDate(iso);
+      });
+
+      dom.calGrid.appendChild(cell);
+    }
+  }
+
+  function shiftMonth(delta) {
+    if (!calendarCursor) {
+      calendarCursor = kolkataNowParts();
+    }
+
+    let y = calendarCursor.y;
+    let m = calendarCursor.m + delta;
+
+    while (m < 0) {
+      m += 12;
+      y -= 1;
+    }
+    while (m > 11) {
+      m -= 12;
+      y += 1;
+    }
+
+    calendarCursor = { y: y, m: m };
+    renderCalendar();
+  }
+
+  function calGoToday() {
+    calendarCursor = kolkataNowParts();
+    selectDate(kolkataDate());
+  }
+
+  function selectDate(iso) {
+    selectedDate = iso;
+    renderCalendar();
+    updateNotesHint();
+    loadDay(iso);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* day panel — dashboard & diary                                       */
+  /* ------------------------------------------------------------------ */
+
+  function setDayMode(mode) {
+    dayViewMode = mode === 'diary' ? 'diary' : 'dashboard';
+
+    dom.modeDashBtn.classList.toggle('active', dayViewMode === 'dashboard');
+    dom.modeDiaryBtn.classList.toggle('active', dayViewMode === 'diary');
+    dom.modeDashBtn.setAttribute('aria-selected', dayViewMode === 'dashboard' ? 'true' : 'false');
+    dom.modeDiaryBtn.setAttribute('aria-selected', dayViewMode === 'diary' ? 'true' : 'false');
+
+    renderDay();
+  }
+
+  function renderDay() {
+    const data = dayData;
+    dom.dayContent.textContent = '';
+
+    if (!data) {
+      dom.dayDate.textContent = selectedDate || 'Select a day';
+      dom.dayContent.appendChild(make(
+        'p',
+        'empty',
+        currentUser ? 'Choose a date in the calendar' : 'Sign in to view your days'
+      ));
+      return;
+    }
+
+    dom.dayDate.textContent = data.log_date || selectedDate || 'Selected day';
+
+    if (dayViewMode === 'diary') {
+      renderDiary(data);
+    } else {
+      renderDayDashboard(data);
+    }
+  }
+
+  function renderDayDashboard(data) {
+    const hours = Array.isArray(data.hourly_logs) ? data.hourly_logs : [];
+    const ideas = Array.isArray(data.ideas) ? data.ideas : [];
+    const books = Array.isArray(data.books) ? data.books : [];
+    const notes = Array.isArray(data.notes) ? data.notes : [];
+    const apps = Array.isArray(data.wellbeing_apps) ? data.wellbeing_apps : [];
+
+    const focusValues = hours
+      .map((row) => finiteOrNull(row.focus_score))
+      .filter((value) => value !== null);
+
+    const focusAvg = focusValues.length
+      ? focusValues.reduce((total, value) => total + value, 0) / focusValues.length
+      : null;
+
+    const distraction = hours.reduce((total, row) => total + (finiteOrNull(row.distraction_mins) || 0), 0);
+    const screen = apps.reduce((total, row) => total + (finiteOrNull(row.minutes) || 0), 0);
+
+    const chips = make('div', 'day-chips');
+    const addChip = (label, value) => chips.appendChild(make('span', 'chip', label + ': ' + value));
+
+    addChip('Hours', hours.length);
+    addChip('Focus', focusAvg === null ? '—' : focusAvg.toFixed(1));
+    addChip('Distraction', distraction + 'm');
+    addChip('Screen', screen + 'm');
+    addChip('Ideas', ideas.length);
+    addChip('Books', books.length);
+    addChip('Notes', notes.length);
+
+    dom.dayContent.appendChild(chips);
+
+    if (hours.length) {
+      dom.dayContent.appendChild(make('h3', 'diary-sub', 'Hours'));
+      const list = make('ul', 'list compact');
+      hours.forEach((row) => {
+        const meta = [
+          row.category,
+          finiteOrNull(row.focus_score) !== null ? 'focus ' + row.focus_score : '',
+          finiteOrNull(row.energy_level) !== null ? 'energy ' + row.energy_level : '',
+          finiteOrNull(row.distraction_mins) ? row.distraction_mins + 'm distraction' : ''
+        ].filter(Boolean).join(' \u00b7 ');
+        list.appendChild(entryItem(
+          hourLabel(row.hour_slot),
+          row.activity || row.category || 'Hour',
+          meta,
+          row.needs_review ? 'review' : ''
+        ));
+      });
+      dom.dayContent.appendChild(list);
+    }
+
+    if (notes.length) {
+      dom.dayContent.appendChild(make('h3', 'diary-sub', 'Notes'));
+      const list = make('ul', 'list compact');
+      notes.forEach((note) => {
+        const meta = [note.tags, note.is_memory ? 'memory' : '', note.summary].filter(Boolean).join(' \u00b7 ');
+        list.appendChild(entryItem(
+          timeLabel(note.created_at),
+          note.title || truncate(note.raw_content, 90),
+          meta,
+          'note',
+          'note'
+        ));
+      });
+      dom.dayContent.appendChild(list);
+    }
+
+    if (apps.length) {
+      dom.dayContent.appendChild(make('h3', 'diary-sub', 'Apps'));
+      const list = make('ul', 'list compact');
+      apps.slice(0, 8).forEach((row) => {
+        list.appendChild(entryItem('', row.app_name, (finiteOrNull(row.minutes) || 0) + ' minutes'));
+      });
+      dom.dayContent.appendChild(list);
+    }
+
+    if (!hours.length && !ideas.length && !books.length && !notes.length && !apps.length) {
+      dom.dayContent.appendChild(make('p', 'empty', 'Nothing recorded for this day'));
+    }
+  }
+
+  function renderDiary(data) {
+    const events = [];
+
+    (data.hourly_logs || []).forEach((row) => {
+      const rawSlot = finiteOrNull(row.hour_slot);
+      const slot = rawSlot === null ? 0 : Math.min(23, Math.max(0, Math.trunc(rawSlot)));
+      const hhmm = pad2(slot) + ':00';
+      const meta = [
+        row.category,
+        finiteOrNull(row.focus_score) !== null ? 'focus ' + row.focus_score : '',
+        finiteOrNull(row.distraction_mins) ? row.distraction_mins + 'm distraction' : '',
+        finiteOrNull(row.energy_level) !== null ? 'energy ' + row.energy_level : ''
+      ].filter(Boolean).join(' \u00b7 ');
+
+      events.push({
+        sortKey: hhmm,
+        time: hhmm,
+        title: row.activity || row.category || 'Hour',
+        meta: meta,
+        badge: row.needs_review ? 'review' : '',
+        badgeClass: ''
+      });
+    });
+
+    (data.notes || []).forEach((row) => {
+      const hhmm = hhmmOf(row.created_at) || '00:00';
+      events.push({
+        sortKey: hhmm,
+        time: hhmm,
+        title: row.title || truncate(row.raw_content, 90),
+        meta: [row.tags, row.is_memory ? 'memory' : '', row.summary].filter(Boolean).join(' \u00b7 '),
+        badge: 'note',
+        badgeClass: 'note'
+      });
+    });
+
+    (data.ideas || []).forEach((row) => {
+      const hhmm = hhmmOf(row.created_at) || '00:00';
+      events.push({
+        sortKey: hhmm,
+        time: hhmm,
+        title: row.title || truncate(row.raw_idea, 90),
+        meta: [row.tags, row.status].filter(Boolean).join(' \u00b7 '),
+        badge: 'idea',
+        badgeClass: 'idea'
+      });
+    });
+
+    (data.books || []).forEach((row) => {
+      events.push({
+        sortKey: '23:59',
+        time: '\u2014',
+        title: row.book_title || 'Book',
+        meta: [
+          finiteOrNull(row.pages_read) !== null ? row.pages_read + ' pages' : '',
+          row.key_takeaway
+        ].filter(Boolean).join(' \u00b7 '),
+        badge: 'book',
+        badgeClass: 'book'
+      });
+    });
+
+    if (!events.length) {
+      dom.dayContent.appendChild(make('p', 'empty', 'No diary entries for this day'));
+      return;
+    }
+
+    events.sort((a, b) => String(a.sortKey).localeCompare(String(b.sortKey)));
+
+    const list = make('ol', 'diary-list');
+    events.forEach((event) => {
+      const item = make('li', 'diary-item');
+      item.appendChild(make('span', 'diary-time', event.time));
+
+      const body = make('span', 'body');
+      body.appendChild(make('span', 'activity', truncate(event.title, 120)));
+      if (event.meta) body.appendChild(make('span', 'meta', event.meta));
+      item.appendChild(body);
+
+      if (event.badge) {
+        item.appendChild(make('span', 'tag' + (event.badgeClass ? ' ' + event.badgeClass : ''), event.badge));
+      }
+
+      list.appendChild(item);
+    });
+
+    dom.dayContent.appendChild(list);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* notes                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function updateNotesHint() {
+    const target = selectedDate || kolkataDate();
+    dom.notesHint.textContent = 'saves to ' + target;
+  }
+
+  async function saveNote(summarize) {
+    const raw = dom.noteText.value.trim();
+    if (!raw) {
+      toast('Write a note first', 'err');
+      dom.noteText.focus();
+      return;
+    }
+
+    if (!currentUser) {
+      toast('Sign in before saving notes', 'err');
+      return;
+    }
+
+    const targetDate = selectedDate || kolkataDate();
+    const body = {
+      raw_content: raw,
+      log_date: targetDate,
+      summarize: Boolean(summarize)
+    };
+
+    const tags = dom.noteTags.value.trim();
+    if (tags) body.tags = tags;
+    if (dom.noteMemory.checked) body.is_memory = true;
+
+    dom.noteSaveBtn.disabled = true;
+    dom.noteSummarizeBtn.disabled = true;
+    dom.notesHint.textContent = summarize ? 'summarising\u2026' : 'saving\u2026';
+
+    try {
+      const saved = await postJson('/api/notes', body);
+
+      if (saved && saved.id) notesIndex.unshift(saved);
+
+      dom.noteText.value = '';
+      dom.noteTags.value = '';
+      dom.noteMemory.checked = false;
+
+      toast(summarize ? 'Note summarised & saved' : 'Note saved', 'ok');
+
+      updateNotesHint();
+      buildDatesWithData();
+      renderCalendar();
+
+      if (selectedDate && saved && saved.log_date === selectedDate) {
+        await loadDay(selectedDate);
+      }
+
+      await refreshStats(true);
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        dom.notesHint.textContent = 'save failed';
+        toast('Note save failed: ' + err.message, 'err');
+        setTimeout(updateNotesHint, 2200);
+      }
+    } finally {
+      dom.noteSaveBtn.disabled = false;
+      dom.noteSummarizeBtn.disabled = false;
     }
   }
 
@@ -1249,7 +2275,7 @@
       dom.logHint.textContent = result.summary ? truncate(result.summary, 90) : counts;
       toast('Logged \u00b7 ' + counts, 'ok');
 
-      await syncNow({ silent: true });
+      await refreshAll({ silent: true });
     } catch (err) {
       if (isUnauthorized(err)) {
         dom.logHint.textContent = 'sign in';
@@ -1311,7 +2337,7 @@
       dom.wbHint.textContent = (result.apps_upserted || 0) + ' apps \u00b7 ' + (result.log_date || '');
       toast('Wellbeing: ' + (result.apps_upserted || 0) + ' apps upserted', 'ok');
 
-      await syncNow({ silent: true });
+      await refreshAll({ silent: true });
     } catch (err) {
       if (isUnauthorized(err)) {
         dom.wbHint.textContent = 'sign in';
@@ -1396,12 +2422,39 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* reset                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function resetAllViews(badgeText) {
+    clearCache();
+    syncPayload = {};
+    notesIndex = [];
+    statsDays = [];
+    datesWithData = new Set();
+    dayData = null;
+
+    if (!selectedDate) selectedDate = kolkataDate();
+
+    renderAll({});
+    renderAnalytics();
+    renderCalendar();
+    updateNotesHint();
+    renderDay();
+
+    setBadge(badgeText || 'sign in', badgeText === 'signed out' ? '' : 'warn');
+  }
+
+  /* ------------------------------------------------------------------ */
   /* bootstrap                                                           */
   /* ------------------------------------------------------------------ */
 
   function wireEvents() {
     dom.syncBtn.addEventListener('click', () => {
-      syncNow({});
+      refreshAll({});
+    });
+
+    dom.backupBtn.addEventListener('click', () => {
+      backupToDrive();
     });
 
     dom.sendBtn.addEventListener('click', () => {
@@ -1418,20 +2471,58 @@
     dom.wbInput.addEventListener('change', (event) => {
       uploadScreenshot(event);
     });
+
+    dom.noteSaveBtn.addEventListener('click', () => {
+      saveNote(false);
+    });
+
+    dom.noteSummarizeBtn.addEventListener('click', () => {
+      saveNote(true);
+    });
+
+    dom.noteText.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        saveNote(false);
+      }
+    });
+
+    dom.calPrev.addEventListener('click', () => {
+      shiftMonth(-1);
+    });
+
+    dom.calNext.addEventListener('click', () => {
+      shiftMonth(1);
+    });
+
+    dom.calToday.addEventListener('click', () => {
+      calGoToday();
+    });
+
+    dom.modeDashBtn.addEventListener('click', () => {
+      setDayMode('dashboard');
+    });
+
+    dom.modeDiaryBtn.addEventListener('click', () => {
+      setDayMode('diary');
+    });
   }
 
   async function bootstrap() {
     dom.todayLabel.textContent = 'Asia/Kolkata \u00b7 ' + kolkataDate();
 
+    calendarCursor = kolkataNowParts();
+    selectedDate = kolkataDate();
+
     initCharts();
     setupSpeech();
     wireEvents();
+    setDayMode('dashboard');
+    updateNotesHint();
+    renderCalendar();
 
-    // Paint the cache instantly, then confirm the session. If the session is
-    // gone the cache is dropped below, so a stale previous-user view is only
-    // visible for as long as the /api/auth/me round-trip takes.
     const cached = loadCache();
-    if (cached) {
+    if (cached && cached.payload) {
       renderAll(cached.payload);
       setBadge('cached ' + timeLabel(cached.fetchedAt), 'ok');
     } else {
@@ -1439,14 +2530,15 @@
       setBadge('not synced', '');
     }
 
+    renderAnalytics();
+    renderDay();
+
     const user = await refreshAuth();
 
     if (user) {
-      await syncNow({ silent: true });
+      await refreshAll({ silent: true });
     } else {
-      clearCache();
-      renderAll({});
-      setBadge('sign in', 'warn');
+      resetAllViews('sign in');
     }
   }
 
