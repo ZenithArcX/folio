@@ -1,0 +1,74 @@
+use std::net::SocketAddr;
+
+use anyhow::Context;
+use axum::{routing::get, Json, Router};
+use serde_json::{json, Value};
+use sqlx::sqlite::SqlitePoolOptions;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    // Load .env (non-fatal if missing).
+    let _ = dotenvy::dotenv();
+
+    // Initialize tracing.
+    tracing_subscriber::fmt().init();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "sqlite:life_sys.db?mode=rwc".to_string());
+
+    // Connect to SQLite (file is created if missing thanks to `?mode=rwc`).
+    let pool = SqlitePoolOptions::new()
+        .max_connections(5)
+        .connect(&database_url)
+        .await
+        .context("failed to connect to SQLite")?;
+
+    // PRAGMAs.
+    sqlx::query("PRAGMA journal_mode = WAL;")
+        .execute(&pool)
+        .await
+        .context("failed to set journal_mode = WAL")?;
+    sqlx::query("PRAGMA synchronous = NORMAL;")
+        .execute(&pool)
+        .await
+        .context("failed to set synchronous = NORMAL")?;
+    sqlx::query("PRAGMA foreign_keys = ON;")
+        .execute(&pool)
+        .await
+        .context("failed to enable foreign_keys")?;
+
+    // Run migrations.
+    sqlx::migrate!()
+        .run(&pool)
+        .await
+        .context("failed to run database migrations")?;
+
+    let app = Router::new().route("/healthz", get(healthz));
+
+    let bind_addr = std::env::var("BIND_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:8080".to_string());
+    let addr: SocketAddr = bind_addr.parse().context("invalid BIND_ADDR")?;
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .with_context(|| format!("failed to bind to {addr}"))?;
+    tracing::info!("listening on {addr}");
+
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .context("server error")?;
+
+    Ok(())
+}
+
+async fn healthz() -> Json<Value> {
+    Json(json!({ "status": "ok", "db": "wal" }))
+}
+
+async fn shutdown_signal() {
+    match tokio::signal::ctrl_c().await {
+        Ok(()) => tracing::info!("shutdown signal received, shutting down"),
+        Err(err) => tracing::error!("failed to listen for shutdown signal: {err}"),
+    }
+}
