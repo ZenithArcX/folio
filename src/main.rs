@@ -2,6 +2,8 @@ use std::net::SocketAddr;
 
 use anyhow::Context;
 use axum::{
+    http::{header, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -50,6 +52,8 @@ async fn main() -> anyhow::Result<()> {
         .context("failed to run database migrations")?;
 
     let app = Router::new()
+        .route("/", get(index_html))
+        .route("/manifest.json", get(manifest_json))
         .route("/healthz", get(healthz))
         .route("/api/log", post(ingest::post_log))
         .route("/api/sync", get(sync::get_sync))
@@ -78,6 +82,33 @@ async fn main() -> anyhow::Result<()> {
 
 async fn healthz() -> Json<Value> {
     Json(json!({ "status": "ok", "db": "wal" }))
+}
+
+/// Reads a UTF-8 asset from `static/` and serves it with `content_type`.
+///
+/// Paths are compile-time constants, so no user input reaches the filesystem.
+async fn serve_static_file(
+    path: &'static str,
+    content_type: &'static str,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    match tokio::fs::read_to_string(path).await {
+        Ok(body) => Ok(([(header::CONTENT_TYPE, content_type)], body).into_response()),
+        Err(err) => {
+            tracing::error!(asset = path, "failed to read static asset: {err}");
+            Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("failed to load static asset: {path}") })),
+            ))
+        }
+    }
+}
+
+async fn index_html() -> Result<Response, (StatusCode, Json<Value>)> {
+    serve_static_file("static/index.html", "text/html; charset=utf-8").await
+}
+
+async fn manifest_json() -> Result<Response, (StatusCode, Json<Value>)> {
+    serve_static_file("static/manifest.json", "application/manifest+json").await
 }
 
 async fn shutdown_signal() {
