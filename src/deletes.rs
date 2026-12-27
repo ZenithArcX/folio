@@ -18,7 +18,7 @@ use sqlx::SqlitePool;
 use crate::auth::extract_user_id;
 use crate::ingest::ApiError;
 
-/// `DELETE /api/logs/:id`
+/// `DELETE /api/logs/{id}`
 pub async fn delete_log(
     State(pool): State<SqlitePool>,
     headers: HeaderMap,
@@ -27,7 +27,7 @@ pub async fn delete_log(
     remove(pool, headers, "hourly_logs", id).await
 }
 
-/// `DELETE /api/notes/:id`
+/// `DELETE /api/notes/{id}`
 pub async fn delete_note(
     State(pool): State<SqlitePool>,
     headers: HeaderMap,
@@ -36,7 +36,7 @@ pub async fn delete_note(
     remove(pool, headers, "notes", id).await
 }
 
-/// `DELETE /api/ideas/:id`
+/// `DELETE /api/ideas/{id}`
 pub async fn delete_idea(
     State(pool): State<SqlitePool>,
     headers: HeaderMap,
@@ -45,7 +45,7 @@ pub async fn delete_idea(
     remove(pool, headers, "ideas", id).await
 }
 
-/// `DELETE /api/books/:id`
+/// `DELETE /api/books/{id}`
 pub async fn delete_book(
     State(pool): State<SqlitePool>,
     headers: HeaderMap,
