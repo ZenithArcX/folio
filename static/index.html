@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Folio</title>
 <meta name="description" content="Folio — log your day, see your focus." />
-<meta name="theme-color" content="#121417" />
+<meta name="theme-color" content="#0d1117" />
 <script>
   (function () {
     try {
@@ -33,37 +33,50 @@
   :root,
   [data-theme="dark"] {
     color-scheme: dark;
-    --bg: #121417;
-    --surface: #1a1d21;
-    --surface-2: #1f2328;
-    --border: rgba(200, 205, 210, 0.14);
-    --text: #c8cdd2;
-    --muted: #7a8288;
-    --accent: #7c9f7e;
-    --warn: #9a8663;
-    --red: #b08a72;
-    --topbar-bg: rgba(18, 20, 23, 0.88);
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1c2128;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3fb950;
+    --warn: #d29922;
+    --red: #f85149;
+    --green: #3fb950;
+    --cyan: #39c5cf;
+    --amber: #d29922;
+    --blue: #58a6ff;
+    --purple: #bc8cff;
+    --topbar-bg: rgba(13, 17, 23, 0.95);
     --card: var(--surface);
     --card-2: var(--surface-2);
     --line: var(--border);
-    --radius: 12px;
+    --radius: 0px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   }
 
   [data-theme="light"] {
     color-scheme: light;
-    --bg: #f5f6f7;
+    --bg: #f6f8fa;
     --surface: #ffffff;
-    --surface-2: #eef0f2;
-    --border: rgba(18, 20, 23, 0.14);
-    --text: #1c2024;
-    --muted: #666e75;
-    --accent: #3c7a48;
-    --warn: #8a6b36;
-    --red: #a8573a;
-    --topbar-bg: rgba(245, 246, 247, 0.9);
+    --surface-2: #f0f3f6;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #57606a;
+    --accent: #1a7f37;
+    --warn: #9a6700;
+    --red: #cf222e;
+    --green: #1a7f37;
+    --cyan: #1b7c83;
+    --amber: #9a6700;
+    --blue: #0969da;
+    --purple: #8250df;
+    --topbar-bg: rgba(246, 248, 250, 0.95);
     --card: var(--surface);
     --card-2: var(--surface-2);
     --line: var(--border);
+    --radius: 0px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   }
 
   * { box-sizing: border-box; }
@@ -78,7 +91,7 @@
   }
 
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: rgba(200, 205, 210, 0.12); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 0; }
   ::-webkit-scrollbar-track { background: transparent; }
 
   .sr-only {
@@ -118,7 +131,6 @@
     height: 9px;
     border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 0 4px rgba(124, 159, 126, 0.12);
   }
 
   .brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
@@ -146,16 +158,16 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 999px;
+    border: 1px solid var(--border);
+    border-radius: 0;
     padding: 4px 10px;
     white-space: nowrap;
   }
 
-  .badge.ok { color: var(--accent); border-color: rgba(124, 159, 126, 0.4); }
-  .badge.busy { color: var(--text); border-color: rgba(200, 205, 210, 0.24); }
-  .badge.err { color: var(--warn); border-color: rgba(154, 134, 99, 0.45); }
-  .badge.warn { color: var(--warn); border-color: rgba(154, 134, 99, 0.45); }
+  .badge.ok { color: var(--accent); border-color: var(--accent); }
+  .badge.busy { color: var(--blue); border-color: var(--blue); }
+  .badge.err { color: var(--amber); border-color: var(--amber); }
+  .badge.warn { color: var(--amber); border-color: var(--amber); }
 
   /* ---------- auth ---------- */
 
@@ -179,9 +191,10 @@
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
-    border: 1px solid rgba(124, 159, 126, 0.35);
-    background: rgba(124, 159, 126, 0.1);
-    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: var(--surface-2);
+    border-radius: 0;
+    font-family: var(--mono);
     font-size: 12px;
     color: var(--text);
     max-width: 170px;
@@ -207,11 +220,24 @@
 
   .card {
     background: var(--card);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 14px;
     min-width: 0;
   }
+
+  .card[data-accent] {
+    --card-accent: var(--accent);
+    border-top: 2px solid var(--card-accent);
+    border-left: 2px solid var(--card-accent);
+  }
+
+  .card[data-accent="green"] { --card-accent: var(--green); }
+  .card[data-accent="cyan"] { --card-accent: var(--cyan); }
+  .card[data-accent="amber"] { --card-accent: var(--amber); }
+  .card[data-accent="blue"] { --card-accent: var(--blue); }
+  .card[data-accent="red"] { --card-accent: var(--red); }
+  .card[data-accent="purple"] { --card-accent: var(--purple); }
 
   .card-head {
     display: flex;
@@ -224,11 +250,25 @@
 
   .card-head h2 {
     margin: 0;
+    font-family: var(--mono);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--text);
+    color: var(--card-accent, var(--text));
+  }
+
+  .hint,
+  .badge,
+  .hour,
+  .diary-time,
+  .cal-month-label,
+  .cal-day,
+  .chip,
+  .meta,
+  .tag {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .hint {
@@ -248,39 +288,40 @@
 
   .btn {
     appearance: none;
-    border: 1px solid var(--line);
-    background: var(--card-2);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     color: var(--text);
-    border-radius: 10px;
+    border-radius: 0;
     padding: 8px 14px;
     font: inherit;
-    font-size: 14px;
+    font-family: var(--mono);
+    font-size: 13px;
     cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
 
-  .btn:hover:not(:disabled) { border-color: rgba(124, 159, 126, 0.45); }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
   .btn:disabled { opacity: 0.5; cursor: default; }
 
   .btn.primary {
-    background: rgba(124, 159, 126, 0.16);
-    border-color: rgba(124, 159, 126, 0.5);
-    color: var(--text);
+    background: var(--surface-2);
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
-  .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 0; }
 
   .btn.active {
-    border-color: rgba(124, 159, 126, 0.6);
-    background: rgba(124, 159, 126, 0.16);
-    color: var(--text);
+    border-color: var(--accent);
+    background: var(--surface-2);
+    color: var(--accent);
   }
 
   .btn.listening { border-color: var(--warn); color: var(--warn); }
 
   .btn:focus-visible,
   .filebtn:focus-within {
-    outline: 2px solid rgba(124, 159, 126, 0.5);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -293,28 +334,28 @@
     background: var(--surface-2);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 0;
     padding: 10px 12px;
     font: inherit;
     font-size: 14px;
   }
 
   textarea::placeholder { color: var(--muted); }
-  textarea:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .text-input {
     width: 100%;
     background: var(--surface-2);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 0;
     padding: 8px 12px;
     font: inherit;
     font-size: 13px;
   }
 
   .text-input::placeholder { color: var(--muted); }
-  .text-input:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
+  .text-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .check {
     display: inline-flex;
@@ -337,17 +378,18 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 1px dashed rgba(124, 159, 126, 0.4);
-    background: rgba(124, 159, 126, 0.07);
+    border: 1px dashed var(--amber);
+    background: var(--surface-2);
     color: var(--text);
-    border-radius: 10px;
+    border-radius: 0;
     padding: 10px 14px;
-    font-size: 14px;
+    font-family: var(--mono);
+    font-size: 13px;
     cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease;
   }
 
-  .filebtn:hover { border-color: rgba(124, 159, 126, 0.7); }
+  .filebtn:hover { border-color: var(--text); }
 
   .filebtn input[type="file"] {
     position: absolute;
@@ -389,8 +431,8 @@
     gap: 10px;
     padding: 8px 10px;
     background: var(--card-2);
-    border: 1px solid rgba(200, 205, 210, 0.05);
-    border-radius: 10px;
+    border: 1px solid var(--border);
+    border-radius: 0;
   }
 
   .hour {
@@ -424,9 +466,9 @@
     white-space: nowrap;
   }
 
-  .tag.note { color: #9fb59f; }
-  .tag.idea { color: #b9b39a; }
-  .tag.book { color: #a9a4bd; }
+  .tag.note { color: var(--cyan); }
+  .tag.idea { color: var(--amber); }
+  .tag.book { color: var(--purple); }
 
   .empty {
     color: var(--muted);
@@ -475,7 +517,7 @@
     border: 1px solid transparent;
     background: var(--card-2);
     color: var(--text);
-    border-radius: 8px;
+    border-radius: 0;
     font: inherit;
     font-size: 12px;
     height: 34px;
@@ -488,8 +530,8 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .cal-day:hover { border-color: rgba(124, 159, 126, 0.35); }
-  .cal-day:focus-visible { outline: 2px solid rgba(124, 159, 126, 0.5); outline-offset: 1px; }
+  .cal-day:hover { border-color: var(--blue); }
+  .cal-day:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
   .cal-day.has-data::after {
     content: '';
@@ -500,15 +542,15 @@
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: rgba(124, 159, 126, 0.7);
+    background: var(--blue);
   }
 
-  .cal-day.today { border-color: rgba(124, 159, 126, 0.35); }
+  .cal-day.today { border-color: var(--blue); }
 
   .cal-day.selected {
-    border-color: rgba(124, 159, 126, 0.75);
-    background: rgba(124, 159, 126, 0.14);
-    color: var(--text);
+    border-color: var(--blue);
+    background: var(--surface-2);
+    color: var(--blue);
   }
 
   .day-panel {
@@ -529,9 +571,9 @@
   .chip {
     font-size: 11px;
     color: var(--text);
-    border: 1px solid var(--line);
-    background: var(--card-2);
-    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 0;
     padding: 3px 9px;
     white-space: nowrap;
   }
@@ -561,8 +603,8 @@
     gap: 10px;
     padding: 7px 10px;
     background: var(--card-2);
-    border: 1px solid rgba(200, 205, 210, 0.05);
-    border-radius: 8px;
+    border: 1px solid var(--border);
+    border-radius: 0;
   }
 
   .diary-time {
@@ -582,9 +624,10 @@
     max-width: min(90vw, 520px);
     padding: 10px 14px;
     background: var(--card-2);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    border: 1px solid var(--border);
+    border-radius: 0;
     color: var(--text);
+    font-family: var(--mono);
     font-size: 13px;
     opacity: 0;
     pointer-events: none;
@@ -593,8 +636,8 @@
   }
 
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  .toast.ok { border-color: rgba(124, 159, 126, 0.45); }
-  .toast.err { border-color: rgba(154, 134, 99, 0.5); }
+  .toast.ok { border-color: var(--accent); }
+  .toast.err { border-color: var(--amber); }
 
   @media (prefers-reduced-motion: reduce) {
     * { transition-duration: 0.01ms !important; }
@@ -609,28 +652,59 @@
     gap: 14px;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+    min-width: 0;
   }
 
-  #appView > .side-calendar,
-  #appView > .side-stats,
-  #appView > .quick-card,
-  #appView > .quick-charts,
-  #appView > .pane-lists { min-width: 0; }
+  #appView > * { min-width: 0; }
+
+  .app-side {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-width: 0;
+  }
+
+  .app-side > * { min-width: 0; }
 
   .grid.side-stats { grid-template-columns: minmax(0, 1fr); }
 
-  #appView > .side-stats .chart { height: 190px; }
+  .app-side .side-stats .chart { height: 190px; }
 
-  #appView > .side-calendar .cal-grid { gap: 3px; }
-  #appView > .side-calendar .cal-day { height: 30px; }
+  .app-side .side-calendar .cal-grid { gap: 3px; }
+  .app-side .side-calendar .cal-day { height: 30px; }
+
+  .quick-wellbeing { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 14px; }
+  .quick-wellbeing .card-head { margin-bottom: 0; flex: 1 1 auto; justify-content: flex-start; gap: 12px; }
+  .quick-wellbeing .row { margin-top: 0; flex: 0 0 auto; }
+
+  /* Mobile single column: log + notes first, then the rest. */
+  #appView > .quick-log { order: 1; }
+  #appView > .quick-notes { order: 2; }
+  #appView > .quick-wellbeing { order: 3; }
+  #appView > .quick-charts { order: 4; }
+  #appView > .app-side { order: 5; }
+  #appView > .pane-lists { order: 6; }
+
+  .app-side > .side-calendar { order: 1; }
+  .app-side > .side-stats { order: 2; }
 
   @media (min-width: 980px) {
-    #appView { grid-template-columns: 280px minmax(0, 1fr); }
-    #appView > .side-calendar { grid-column: 1; order: -2; }
-    #appView > .side-stats { grid-column: 1; order: -1; }
-    #appView > .quick-card,
-    #appView > .quick-charts,
-    #appView > .pane-lists { grid-column: 2; }
+    #appView {
+      grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto;
+      gap: 14px;
+      align-items: start;
+    }
+
+    #appView > .app-side { grid-column: 1; grid-row: 1 / span 4; }
+
+    #appView > .quick-log { grid-column: 2; grid-row: 1; align-self: stretch; }
+    #appView > .quick-notes { grid-column: 3; grid-row: 1; align-self: stretch; }
+
+    #appView > .quick-wellbeing { grid-column: 2 / -1; grid-row: 2; }
+    #appView > .quick-charts { grid-column: 2 / -1; grid-row: 3; }
+    #appView > .pane-lists { grid-column: 2 / -1; grid-row: 4; }
   }
 
   .landing {
@@ -701,7 +775,7 @@
     padding: 9px 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 0;
     text-align: left;
   }
 
@@ -723,7 +797,7 @@
     justify-items: start;
     padding: 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     background: var(--surface-2);
   }
 </style>
@@ -787,7 +861,7 @@
   </section>
 
   <div id="appView" hidden>
-  <section class="card quick-card" aria-labelledby="logHeading">
+  <section class="card quick-card quick-log" data-accent="green" aria-labelledby="logHeading">
     <div class="card-head">
       <h2 id="logHeading">Log</h2>
       <span class="hint" id="logHint">type or dictate</span>
@@ -801,7 +875,7 @@
     </div>
   </section>
 
-  <section class="card quick-card" aria-labelledby="wbHeading">
+  <section class="card quick-card quick-wellbeing" data-accent="amber" aria-labelledby="wbHeading">
     <div class="card-head">
       <h2 id="wbHeading">Digital Wellbeing</h2>
       <span class="hint" id="wbHint">screenshot → app minutes</span>
@@ -814,7 +888,7 @@
     </div>
   </section>
 
-  <section class="card quick-card" aria-labelledby="notesHeading">
+  <section class="card quick-card quick-notes" data-accent="cyan" aria-labelledby="notesHeading">
     <div class="card-head">
       <h2 id="notesHeading">Notes</h2>
       <span class="hint" id="notesHint">saves to today</span>
@@ -838,14 +912,14 @@
   </section>
 
   <section class="grid charts quick-charts" aria-label="Daily charts">
-    <div class="card">
+    <div class="card" data-accent="red">
       <div class="card-head">
         <h2>Hourly focus &amp; energy</h2>
         <span class="hint">score 1–10</span>
       </div>
       <div class="chart" id="chartFocus" role="img" aria-label="Hourly focus and energy chart"></div>
     </div>
-    <div class="card">
+    <div class="card" data-accent="purple">
       <div class="card-head">
         <h2>Wellbeing minutes</h2>
         <span class="hint" id="appsHint">today</span>
@@ -854,15 +928,16 @@
     </div>
   </section>
 
+  <div class="app-side">
   <section class="grid charts side-stats" aria-label="Analytics charts">
-    <div class="card">
+    <div class="card" data-accent="red">
       <div class="card-head">
         <h2>Red vs Green</h2>
         <span class="hint">total hours</span>
       </div>
       <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
     </div>
-    <div class="card">
+    <div class="card" data-accent="purple">
       <div class="card-head">
         <h2>Daily balance</h2>
         <span class="hint">recent days</span>
@@ -871,7 +946,7 @@
     </div>
   </section>
 
-  <section class="card side-calendar" aria-labelledby="calendarHeading">
+  <section class="card side-calendar" data-accent="blue" aria-labelledby="calendarHeading">
     <div class="card-head">
       <h2 id="calendarHeading">Calendar</h2>
       <span class="hint" id="calendarHint">tap a day to inspect</span>
@@ -897,6 +972,7 @@
       <div id="dayContent"></div>
     </div>
   </section>
+  </div>
 
   <section class="grid lists pane-lists" aria-label="Today's entries">
     <div class="card">
@@ -949,15 +1025,17 @@
   ];
 
   const COLORS = {
-    text: '#c8cdd2',
-    muted: '#7a8288',
-    accent: '#7c9f7e',
-    red: '#b08a72',
-    card: '#1a1d21',
-    cardSoft: '#1f2328',
-    grid: 'rgba(200, 205, 210, 0.07)',
-    axis: 'rgba(200, 205, 210, 0.16)',
-    tooltipBorder: 'rgba(200, 205, 210, 0.16)'
+    text: '#e6edf3',
+    muted: '#8b949e',
+    accent: '#3fb950',
+    red: '#f85149',
+    purple: '#bc8cff',
+    cyan: '#39c5cf',
+    card: '#161b22',
+    cardSoft: '#1c2128',
+    grid: 'rgba(139, 148, 158, 0.12)',
+    axis: '#30363d',
+    tooltipBorder: '#30363d'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1099,6 +1177,8 @@
   function applyTheme(theme, persist) {
     const next = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
+    syncChartColors();
+    redrawChartsForTheme();
 
     if (dom.themeBtn) {
       dom.themeBtn.textContent = next === 'light' ? 'Dark' : 'Light';
@@ -1109,7 +1189,7 @@
     }
 
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'light' ? '#f5f6f7' : '#121417');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#f6f8fa' : '#0d1117');
 
     if (persist) {
       try {
@@ -1602,9 +1682,9 @@
           smooth: 0.2,
           symbolSize: 6,
           connectNulls: false,
-          lineStyle: { color: COLORS.accent, width: 2 },
-          itemStyle: { color: COLORS.accent },
-          areaStyle: { color: 'rgba(124, 159, 126, 0.12)' }
+          lineStyle: { color: COLORS.red, width: 2 },
+          itemStyle: { color: COLORS.red },
+          areaStyle: { color: 'rgba(248, 81, 73, 0.12)' }
         },
         {
           name: 'energy',
@@ -1613,8 +1693,8 @@
           smooth: 0.2,
           symbolSize: 5,
           connectNulls: false,
-          lineStyle: { color: COLORS.muted, width: 1.5, type: 'dashed' },
-          itemStyle: { color: COLORS.muted }
+          lineStyle: { color: COLORS.cyan, width: 1.5, type: 'dashed' },
+          itemStyle: { color: COLORS.cyan }
         }
       ]
     };
@@ -1664,7 +1744,7 @@
         type: 'bar',
         data: reversed.map(minutesOf),
         barMaxWidth: 14,
-        itemStyle: { color: 'rgba(124, 159, 126, 0.55)', borderRadius: [0, 4, 4, 0] },
+        itemStyle: { color: COLORS.purple },
         label: {
           show: true,
           position: 'right',
@@ -1819,6 +1899,36 @@
     if (charts.stats) {
       charts.stats.setOption(statsBarOption(statsDays), true);
     }
+  }
+
+  function syncChartColors() {
+    const styles = getComputedStyle(document.documentElement);
+    const read = (name, fallback) => {
+      const value = styles.getPropertyValue(name);
+      return value && value.trim() ? value.trim() : fallback;
+    };
+
+    COLORS.text = read('--text', COLORS.text);
+    COLORS.muted = read('--muted', COLORS.muted);
+    COLORS.accent = read('--green', COLORS.accent);
+    COLORS.red = read('--red', COLORS.red);
+    COLORS.purple = read('--purple', COLORS.purple);
+    COLORS.cyan = read('--cyan', COLORS.cyan);
+    COLORS.card = read('--surface', COLORS.card);
+    COLORS.cardSoft = read('--surface-2', COLORS.cardSoft);
+    COLORS.axis = read('--border', COLORS.axis);
+    COLORS.tooltipBorder = COLORS.axis;
+    COLORS.grid = COLORS.axis;
+  }
+
+  function redrawChartsForTheme() {
+    if (!chartsReady) return;
+    const today = kolkataDate();
+    const hourly = Array.isArray(syncPayload.hourly_logs) ? syncPayload.hourly_logs : [];
+    const apps = Array.isArray(syncPayload.wellbeing_apps) ? syncPayload.wellbeing_apps : [];
+    renderFocusChart(hourly.filter((row) => row && row.log_date === today));
+    renderAppsChart(apps.filter((row) => row && row.log_date === today));
+    renderAnalytics();
   }
 
   /* ------------------------------------------------------------------ */
