@@ -6,6 +6,21 @@
 <title>Life.sys</title>
 <meta name="description" content="Life.sys — log your day, see your focus." />
 <meta name="theme-color" content="#121417" />
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('folio-theme');
+      var prefersLight = window.matchMedia
+        && window.matchMedia('(prefers-color-scheme: light)').matches;
+      var theme = saved === 'light' || saved === 'dark'
+        ? saved
+        : (prefersLight ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (err) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  })();
+</script>
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Life.sys" />
@@ -15,17 +30,40 @@
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23121417'/%3E%3Ccircle cx='256' cy='256' r='104' fill='none' stroke='%237c9f7e' stroke-width='34'/%3E%3Ccircle cx='256' cy='256' r='44' fill='%237c9f7e'/%3E%3C/svg%3E" />
 <style>
-  :root {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: dark;
     --bg: #121417;
-    --card: #1a1d21;
-    --card-2: #1f2328;
+    --surface: #1a1d21;
+    --surface-2: #1f2328;
+    --border: rgba(200, 205, 210, 0.14);
     --text: #c8cdd2;
     --muted: #7a8288;
     --accent: #7c9f7e;
     --warn: #9a8663;
     --red: #b08a72;
-    --line: rgba(200, 205, 210, 0.09);
+    --topbar-bg: rgba(18, 20, 23, 0.88);
+    --card: var(--surface);
+    --card-2: var(--surface-2);
+    --line: var(--border);
     --radius: 12px;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f6f7;
+    --surface: #ffffff;
+    --surface-2: #eef0f2;
+    --border: rgba(18, 20, 23, 0.14);
+    --text: #1c2024;
+    --muted: #666e75;
+    --accent: #3c7a48;
+    --warn: #8a6b36;
+    --red: #a8573a;
+    --topbar-bg: rgba(245, 246, 247, 0.9);
+    --card: var(--surface);
+    --card-2: var(--surface-2);
+    --line: var(--border);
   }
 
   * { box-sizing: border-box; }
@@ -67,7 +105,7 @@
     flex-wrap: wrap;
     gap: 10px;
     padding: 12px 16px;
-    background: rgba(18, 20, 23, 0.88);
+    background: var(--topbar-bg);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
   }
@@ -145,7 +183,7 @@
     background: rgba(124, 159, 126, 0.1);
     border-radius: 999px;
     font-size: 12px;
-    color: #cfe0d0;
+    color: var(--text);
     max-width: 170px;
   }
 
@@ -227,7 +265,7 @@
   .btn.primary {
     background: rgba(124, 159, 126, 0.16);
     border-color: rgba(124, 159, 126, 0.5);
-    color: #d6e3d7;
+    color: var(--text);
   }
 
   .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
@@ -235,7 +273,7 @@
   .btn.active {
     border-color: rgba(124, 159, 126, 0.6);
     background: rgba(124, 159, 126, 0.16);
-    color: #d6e3d7;
+    color: var(--text);
   }
 
   .btn.listening { border-color: var(--warn); color: var(--warn); }
@@ -252,30 +290,30 @@
     width: 100%;
     min-height: 88px;
     resize: vertical;
-    background: #15181b;
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 10px 12px;
     font: inherit;
     font-size: 14px;
   }
 
-  textarea::placeholder { color: #5f676d; }
+  textarea::placeholder { color: var(--muted); }
   textarea:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
 
   .text-input {
     width: 100%;
-    background: #15181b;
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 8px 12px;
     font: inherit;
     font-size: 13px;
   }
 
-  .text-input::placeholder { color: #5f676d; }
+  .text-input::placeholder { color: var(--muted); }
   .text-input:focus { outline: 2px solid rgba(124, 159, 126, 0.4); outline-offset: 1px; }
 
   .check {
@@ -301,7 +339,7 @@
     gap: 8px;
     border: 1px dashed rgba(124, 159, 126, 0.4);
     background: rgba(124, 159, 126, 0.07);
-    color: #cfe0d0;
+    color: var(--text);
     border-radius: 10px;
     padding: 10px 14px;
     font-size: 14px;
@@ -470,7 +508,7 @@
   .cal-day.selected {
     border-color: rgba(124, 159, 126, 0.75);
     background: rgba(124, 159, 126, 0.14);
-    color: #d6e3d7;
+    color: var(--text);
   }
 
   .day-panel {
@@ -566,20 +604,73 @@
 
   [hidden] { display: none !important; }
 
-  #appView { display: grid; gap: 14px; }
+  #appView {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  #appView > .side-calendar,
+  #appView > .side-stats,
+  #appView > .quick-card,
+  #appView > .quick-charts,
+  #appView > .pane-lists { min-width: 0; }
+
+  .grid.side-stats { grid-template-columns: minmax(0, 1fr); }
+
+  #appView > .side-stats .chart { height: 190px; }
+
+  #appView > .side-calendar .cal-grid { gap: 3px; }
+  #appView > .side-calendar .cal-day { height: 30px; }
+
+  @media (min-width: 980px) {
+    #appView { grid-template-columns: 280px minmax(0, 1fr); }
+    #appView > .side-calendar { grid-column: 1; order: -2; }
+    #appView > .side-stats { grid-column: 1; order: -1; }
+    #appView > .quick-card,
+    #appView > .quick-charts,
+    #appView > .pane-lists { grid-column: 2; }
+  }
 
   .landing {
+    display: block;
+    padding: 22px;
+  }
+
+  .landing-hero {
     display: grid;
     gap: 18px;
-    justify-items: center;
-    text-align: center;
-    padding: 34px 20px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    text-align: left;
+  }
+
+  @media (min-width: 720px) {
+    .landing-hero {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 30px;
+    }
+  }
+
+  .landing-left {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .landing-right {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    min-width: 0;
   }
 
   .landing-brand {
-    display: grid;
-    gap: 8px;
-    justify-items: center;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
   .landing-title {
@@ -591,7 +682,7 @@
 
   .landing-pitch {
     margin: 0;
-    max-width: 46ch;
+    max-width: 52ch;
     color: var(--muted);
     font-size: 14px;
     line-height: 1.55;
@@ -599,21 +690,17 @@
 
   .landing-features {
     display: grid;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
-    grid-template-columns: 1fr;
-  }
-
-  @media (min-width: 640px) {
-    .landing-features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feature {
     display: grid;
-    gap: 4px;
-    padding: 12px;
-    background: var(--card-2);
-    border: 1px solid var(--line);
+    gap: 2px;
+    padding: 9px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 10px;
     text-align: left;
   }
@@ -633,7 +720,11 @@
   .landing-auth {
     display: grid;
     gap: 10px;
-    justify-items: center;
+    justify-items: start;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
   }
 </style>
 </head>
@@ -652,44 +743,51 @@
     <button class="btn small" id="syncBtn" type="button">Sync</button>
     <button class="btn small" id="backupBtn" type="button" title="Backup to Google Drive">Backup</button>
     <button class="btn small" id="exitPreviewBtn" type="button" hidden>Exit preview</button>
+    <button class="btn small" id="themeBtn" type="button" aria-label="Switch to light theme">Light</button>
     <span class="auth-slot" id="authSlot"></span>
   </div>
 </header>
 
 <main>
   <section class="card landing" id="landingView" aria-labelledby="landingTitle">
-    <div class="landing-brand">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <h2 class="landing-title" id="landingTitle">Life.sys</h2>
-      <p class="landing-pitch">
-        A self-hosted personal life diary: log your day by voice or text, then browse every day in a calendar.
-        Focus analytics split your hours into red and green so you can see where the time went.
-      </p>
-    </div>
+    <div class="landing-hero">
+      <div class="landing-left">
+        <div class="landing-brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <h2 class="landing-title" id="landingTitle">Folio</h2>
+        </div>
+        <p class="landing-pitch">
+          A self-hosted personal life diary: log your day by voice or text, then browse every day in a calendar.
+          Focus analytics split your hours into red and green so you can see where the time went.
+        </p>
 
-    <div class="landing-features">
-      <div class="feature">
-        <strong>Voice &amp; Notes</strong>
-        <span>Dictate or type your day, tag notes, and get a one-line summary.</span>
+        <div class="landing-features">
+          <div class="feature">
+            <strong>Voice &amp; Notes</strong>
+            <span>Dictate or type your day, tag notes, and get a one-line summary.</span>
+          </div>
+          <div class="feature">
+            <strong>Private Drive Backup</strong>
+            <span>Exports JSON in your own Google Drive app folder — nowhere else.</span>
+          </div>
+          <div class="feature">
+            <strong>Zero Image Storage</strong>
+            <span>Screenshots are read for app minutes and never written to disk.</span>
+          </div>
+        </div>
       </div>
-      <div class="feature">
-        <strong>Private Drive Backup</strong>
-        <span>Exports JSON in your own Google Drive app folder — nowhere else.</span>
-      </div>
-      <div class="feature">
-        <strong>Zero Image Storage</strong>
-        <span>Screenshots are read for app minutes and never written to disk.</span>
-      </div>
-    </div>
 
-    <div class="landing-auth">
-      <span class="auth-slot" id="landingAuthSlot"></span>
-      <button class="btn primary" id="previewBtn" type="button">Preview Dashboard</button>
+      <div class="landing-right">
+        <div class="landing-auth">
+          <span class="auth-slot" id="landingAuthSlot"></span>
+          <button class="btn primary" id="previewBtn" type="button">Preview Dashboard</button>
+        </div>
+      </div>
     </div>
   </section>
 
   <div id="appView" hidden>
-  <section class="card" aria-labelledby="logHeading">
+  <section class="card quick-card" aria-labelledby="logHeading">
     <div class="card-head">
       <h2 id="logHeading">Log</h2>
       <span class="hint" id="logHint">type or dictate</span>
@@ -703,7 +801,7 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="wbHeading">
+  <section class="card quick-card" aria-labelledby="wbHeading">
     <div class="card-head">
       <h2 id="wbHeading">Digital Wellbeing</h2>
       <span class="hint" id="wbHint">screenshot → app minutes</span>
@@ -716,7 +814,7 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="notesHeading">
+  <section class="card quick-card" aria-labelledby="notesHeading">
     <div class="card-head">
       <h2 id="notesHeading">Notes</h2>
       <span class="hint" id="notesHint">saves to today</span>
@@ -739,7 +837,7 @@
     </div>
   </section>
 
-  <section class="grid charts" aria-label="Daily charts">
+  <section class="grid charts quick-charts" aria-label="Daily charts">
     <div class="card">
       <div class="card-head">
         <h2>Hourly focus &amp; energy</h2>
@@ -756,7 +854,7 @@
     </div>
   </section>
 
-  <section class="grid charts" aria-label="Analytics charts">
+  <section class="grid charts side-stats" aria-label="Analytics charts">
     <div class="card">
       <div class="card-head">
         <h2>Red vs Green</h2>
@@ -773,7 +871,7 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="calendarHeading">
+  <section class="card side-calendar" aria-labelledby="calendarHeading">
     <div class="card-head">
       <h2 id="calendarHeading">Calendar</h2>
       <span class="hint" id="calendarHint">tap a day to inspect</span>
@@ -800,7 +898,7 @@
     </div>
   </section>
 
-  <section class="grid lists" aria-label="Today's entries">
+  <section class="grid lists pane-lists" aria-label="Today's entries">
     <div class="card">
       <div class="card-head">
         <h2>Today's hours</h2>
@@ -869,6 +967,7 @@
     syncBadge: $('syncBadge'),
     syncBtn: $('syncBtn'),
     backupBtn: $('backupBtn'),
+    themeBtn: $('themeBtn'),
     authSlot: $('authSlot'),
     logText: $('logText'),
     logHint: $('logHint'),
@@ -991,6 +1090,38 @@
   function setBadge(text, state) {
     dom.syncBadge.textContent = text;
     dom.syncBadge.className = 'badge' + (state ? ' ' + state : '');
+  }
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme, persist) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+
+    if (dom.themeBtn) {
+      dom.themeBtn.textContent = next === 'light' ? 'Dark' : 'Light';
+      dom.themeBtn.setAttribute(
+        'aria-label',
+        next === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
+      );
+    }
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#f5f6f7' : '#121417');
+
+    if (persist) {
+      try {
+        localStorage.setItem('folio-theme', next);
+      } catch (err) {
+        /* storage may be unavailable — the theme still applies for this page */
+      }
+    }
+  }
+
+  function toggleTheme() {
+    applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true);
   }
 
   let toastTimer = null;
@@ -2590,6 +2721,12 @@
       backupToDrive();
     });
 
+    if (dom.themeBtn) {
+      dom.themeBtn.addEventListener('click', () => {
+        toggleTheme();
+      });
+    }
+
     dom.sendBtn.addEventListener('click', () => {
       sendLog();
     });
@@ -2661,6 +2798,7 @@
     selectedDate = kolkataDate();
 
     initCharts();
+    applyTheme(currentTheme(), false);
     setupSpeech();
     wireEvents();
     setDayMode('dashboard');
