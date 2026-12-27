@@ -745,6 +745,44 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* ---------- quick add ---------- */
+
+  .quick-add {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .quick-add-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .quick-add-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .quick-add textarea {
+    min-height: 62px;
+    font-size: 13px;
+  }
+
+  .quick-add-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
   /* ---------- toast ---------- */
 
   .toast {
@@ -2739,6 +2777,10 @@
     const data = dayData;
     dom.dayContent.textContent = '';
 
+    // First child, so the form sits right below the card header — and it stays
+    // put on empty days, where the empty-state message renders beneath it.
+    appendQuickAdd(data ? data.log_date || selectedDate : selectedDate);
+
     if (!data) {
       dom.dayDate.textContent = selectedDate || 'Select a day';
       dom.dayContent.appendChild(make(
@@ -2947,6 +2989,119 @@
     });
 
     dom.dayContent.appendChild(list);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* day inspector — quick add                                           */
+  /* ------------------------------------------------------------------ */
+
+  const QUICK_ADD_KINDS = {
+    note: { label: 'Note', path: '/api/notes', placeholder: 'Something worth remembering…' },
+    log: { label: 'Log', path: '/api/log', placeholder: '9 worked on the sync endpoint, 1pm lunch, 4 gym…' }
+  };
+
+  // Survives re-renders; the form itself is rebuilt on every renderDay().
+  let quickAddKind = 'note';
+
+  // Appends the form only when a signed-in user is looking at a concrete date.
+  function appendQuickAdd(dateIso) {
+    const iso = dateIso || selectedDate;
+    if (!currentUser || !iso) return;
+    dom.dayContent.appendChild(buildQuickAdd(iso));
+  }
+
+  function buildQuickAdd(dateIso) {
+    const wrap = make('div', 'quick-add');
+
+    const head = make('div', 'quick-add-head');
+    head.appendChild(make('span', 'quick-add-title', '+ Add entry for ' + dateIso));
+
+    const toggle = make('div', 'mode-toggle');
+    toggle.setAttribute('role', 'tablist');
+    toggle.setAttribute('aria-label', 'Quick add type');
+
+    const buttons = {};
+
+    Object.keys(QUICK_ADD_KINDS).forEach((kind) => {
+      const spec = QUICK_ADD_KINDS[kind];
+      const button = make('button', 'btn small' + (quickAddKind === kind ? ' active' : ''), spec.label);
+      button.type = 'button';
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', quickAddKind === kind ? 'true' : 'false');
+
+      button.addEventListener('click', () => {
+        quickAddKind = kind;
+        Object.keys(buttons).forEach((key) => {
+          const active = key === quickAddKind;
+          buttons[key].classList.toggle('active', active);
+          buttons[key].setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        textarea.placeholder = QUICK_ADD_KINDS[quickAddKind].placeholder;
+        textarea.setAttribute('aria-label', 'Quick add ' + QUICK_ADD_KINDS[quickAddKind].label);
+      });
+
+      buttons[kind] = button;
+      toggle.appendChild(button);
+    });
+
+    head.appendChild(toggle);
+    wrap.appendChild(head);
+
+    const textarea = document.createElement('textarea');
+    textarea.placeholder = QUICK_ADD_KINDS[quickAddKind].placeholder;
+    textarea.spellcheck = true;
+    textarea.setAttribute('aria-label', 'Quick add ' + QUICK_ADD_KINDS[quickAddKind].label);
+    wrap.appendChild(textarea);
+
+    const row = make('div', 'quick-add-row');
+    const save = make('button', 'btn primary small', 'Save');
+    save.type = 'button';
+    const status = make('span', 'hint', '');
+    row.appendChild(save);
+    row.appendChild(status);
+    wrap.appendChild(row);
+
+    save.addEventListener('click', async () => {
+      const text = textarea.value.trim();
+      if (!text) {
+        textarea.focus();
+        toast('Write something first', 'err');
+        return;
+      }
+      if (!currentUser) {
+        toast('Sign in before saving', 'err');
+        return;
+      }
+
+      // Snapshot the kind: the toggle may change while the request is in flight.
+      const kind = quickAddKind;
+      const body = kind === 'log'
+        ? { text: text, log_date: dateIso, current_local_time: new Date().toISOString() }
+        : { raw_content: text, log_date: dateIso, summarize: false };
+
+      save.disabled = true;
+      status.textContent = kind === 'log' ? 'extracting…' : 'saving…';
+
+      try {
+        await postJson(QUICK_ADD_KINDS[kind].path, body);
+        textarea.value = '';
+        status.textContent = '';
+        toast((kind === 'log' ? 'Logged for ' : 'Note saved for ') + dateIso, 'ok');
+        // Re-fetch sync/notes/stats, then re-render this day in place.
+        await refreshAll({ silent: true });
+      } catch (err) {
+        if (isUnauthorized(err)) {
+          handleSessionLost('Session expired — sign in again');
+        } else {
+          status.textContent = 'failed';
+          toast('Save failed: ' + err.message, 'err');
+        }
+      } finally {
+        save.disabled = false;
+      }
+    });
+
+    return wrap;
   }
 
   /* ------------------------------------------------------------------ */
