@@ -80,6 +80,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/auth/google", post(auth_routes::google_signin))
         .route("/api/auth/me", get(auth_routes::me))
         .route("/api/auth/logout", post(auth_routes::logout))
+        .route_layer(axum::middleware::from_fn_with_state(
+            pool.clone(),
+            auth::session_layer,
+        ))
         .with_state(pool);
 
     let bind_addr = std::env::var("BIND_ADDR")

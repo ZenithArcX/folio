@@ -125,7 +125,16 @@ pub(crate) async fn google_signin(
     tracing::info!(user = %email, "google sign-in");
 
     // Built before `user_id` is moved into the response body.
-    let cookie = auth::session_cookie_header(&user_id);
+    let cookie = match auth::issue_session(&pool, &user_id).await {
+        Ok(cookie) => cookie,
+        Err(err) => {
+            tracing::error!("failed to create the session for {user_id}: {err}");
+            return Err(fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not start the session",
+            ));
+        }
+    };
 
     let mut response = Json(UserResponse {
         user_id,
@@ -178,8 +187,18 @@ pub(crate) async fn me(
     }))
 }
 
-/// `POST /api/auth/logout` — clear the session cookie.
-pub(crate) async fn logout() -> Response {
+/// `POST /api/auth/logout` — drop the session row and clear the cookie.
+pub(crate) async fn logout(State(pool): State<SqlitePool>, headers: HeaderMap) -> Response {
+    if let Some(token) = auth::session_cookie(&headers) {
+        if let Err(err) = sqlx::query("DELETE FROM sessions WHERE token = ?1")
+            .bind(token)
+            .execute(&pool)
+            .await
+        {
+            tracing::warn!("failed to delete the session: {err}");
+        }
+    }
+
     let mut response = StatusCode::NO_CONTENT.into_response();
 
     match HeaderValue::from_str(&auth::clear_session_cookie_header()) {
