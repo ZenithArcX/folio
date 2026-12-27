@@ -16,6 +16,7 @@ mod deletes;
 mod drive_sync;
 mod google;
 mod ingest;
+mod library;
 mod notes;
 mod sync;
 
@@ -72,6 +73,8 @@ async fn main() -> anyhow::Result<()> {
             get(notes::get_notes).post(notes::post_notes),
         )
         .route("/api/day", get(notes::get_day))
+        .route("/api/ideas", post(library::post_idea))
+        .route("/api/books", post(library::post_book))
         .route("/api/logs/{id}", delete(deletes::delete_log))
         .route("/api/notes/{id}", delete(deletes::delete_note))
         .route("/api/ideas/{id}", delete(deletes::delete_idea))
