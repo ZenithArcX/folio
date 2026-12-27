@@ -5,16 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Folio</title>
 <meta name="description" content="Folio — log your day, see your focus." />
-<meta name="theme-color" content="#0d1117" />
+<meta name="theme-color" content="#0b0f14" />
 <script>
   (function () {
     try {
       var saved = localStorage.getItem('folio-theme');
-      var prefersLight = window.matchMedia
-        && window.matchMedia('(prefers-color-scheme: light)').matches;
-      var theme = saved === 'light' || saved === 'dark'
-        ? saved
-        : (prefersLight ? 'light' : 'dark');
+      var theme = saved === 'light' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', theme);
     } catch (err) {
       document.documentElement.setAttribute('data-theme', 'dark');
@@ -33,12 +29,12 @@
   :root,
   [data-theme="dark"] {
     color-scheme: dark;
-    --bg: #0d1117;
-    --surface: #161b22;
-    --surface-2: #1c2128;
-    --border: #30363d;
+    --bg: #0b0f14;
+    --surface: #131a22;
+    --surface-2: #182230;
+    --border: #22303d;
     --text: #e6edf3;
-    --muted: #8b949e;
+    --muted: #8b98a5;
     --accent: #3fb950;
     --warn: #d29922;
     --red: #f85149;
@@ -47,7 +43,7 @@
     --amber: #d29922;
     --blue: #58a6ff;
     --purple: #bc8cff;
-    --topbar-bg: rgba(13, 17, 23, 0.95);
+    --topbar-bg: rgba(11, 15, 20, 0.95);
     --card: var(--surface);
     --card-2: var(--surface-2);
     --line: var(--border);
@@ -57,12 +53,12 @@
 
   [data-theme="light"] {
     color-scheme: light;
-    --bg: #f6f8fa;
+    --bg: #f4f6f8;
     --surface: #ffffff;
-    --surface-2: #f0f3f6;
-    --border: #d0d7de;
-    --text: #1f2328;
-    --muted: #57606a;
+    --surface-2: #eef1f4;
+    --border: #ccd4dc;
+    --text: #151a1f;
+    --muted: #4b5560;
     --accent: #1a7f37;
     --warn: #9a6700;
     --red: #cf222e;
@@ -71,7 +67,7 @@
     --amber: #9a6700;
     --blue: #0969da;
     --purple: #8250df;
-    --topbar-bg: rgba(246, 248, 250, 0.95);
+    --topbar-bg: rgba(244, 246, 248, 0.95);
     --card: var(--surface);
     --card-2: var(--surface-2);
     --line: var(--border);
@@ -112,15 +108,59 @@
     position: sticky;
     top: 0;
     z-index: 5;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 12px 16px;
+    gap: 12px;
+    padding: 10px 20px;
     background: var(--topbar-bg);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
+  }
+
+  .topbar-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 999px;
+    justify-self: center;
+  }
+
+  .nav-pill {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 5px 16px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .nav-pill:hover { color: var(--text); }
+  .nav-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .nav-pill.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  @media (max-width: 760px) {
+    .topbar {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+      padding: 10px 14px;
+    }
+    .brand { order: 1; }
+    .topbar-nav { order: 2; justify-self: start; }
+    .topbar-actions { order: 3; justify-content: flex-start; }
   }
 
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -133,7 +173,14 @@
     background: var(--accent);
   }
 
-  .brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
+  .brand h1 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
 
   .brand-sub {
     margin: 0;
@@ -211,9 +258,9 @@
   /* ---------- layout ---------- */
 
   main {
-    max-width: 1100px;
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+    padding: 14px 20px calc(48px + env(safe-area-inset-bottom));
     display: grid;
     gap: 14px;
   }
@@ -228,7 +275,7 @@
 
   .card[data-accent] {
     --card-accent: var(--accent);
-    border-top: 2px solid var(--card-accent);
+    border-top: 1px solid var(--border);
     border-left: 2px solid var(--card-accent);
   }
 
@@ -562,10 +609,36 @@
   .mode-toggle { display: inline-flex; gap: 6px; }
 
   .day-chips {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
     gap: 6px;
     margin-bottom: 10px;
+  }
+
+  .day-stat {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 6px 8px;
+  }
+
+  .day-stat-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .day-stat-value {
+    display: block;
+    margin-top: 1px;
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
   }
 
   .chip {
@@ -657,54 +730,44 @@
 
   #appView > * { min-width: 0; }
 
-  .app-side {
-    display: grid;
-    gap: 14px;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    min-width: 0;
-  }
-
-  .app-side > * { min-width: 0; }
-
-  .grid.side-stats { grid-template-columns: minmax(0, 1fr); }
-
-  .app-side .side-stats .chart { height: 190px; }
-
-  .app-side .side-calendar .cal-grid { gap: 3px; }
-  .app-side .side-calendar .cal-day { height: 30px; }
-
-  .quick-wellbeing { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 14px; }
+  .quick-wellbeing { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .quick-wellbeing .card-head { margin-bottom: 0; flex: 1 1 auto; justify-content: flex-start; gap: 12px; }
   .quick-wellbeing .row { margin-top: 0; flex: 0 0 auto; }
 
-  /* Mobile single column: log + notes first, then the rest. */
-  #appView > .quick-log { order: 1; }
-  #appView > .quick-notes { order: 2; }
-  #appView > .quick-wellbeing { order: 3; }
-  #appView > .quick-charts { order: 4; }
-  #appView > .app-side { order: 5; }
-  #appView > .pane-lists { order: 6; }
+  .side-calendar .cal-grid { gap: 3px; }
+  .side-calendar .cal-day { height: 32px; }
 
-  .app-side > .side-calendar { order: 1; }
-  .app-side > .side-stats { order: 2; }
+  .sub-head { margin-top: 14px; }
+  .sub-head h2 { color: var(--muted); }
+
+  .focus-card .chart,
+  .apps-card .chart,
+  .redgreen-card .chart,
+  .balance-card .chart { height: 240px; }
+
+  .lists-card .list.compact { max-height: 150px; }
+  .lists-card .list.compact + .diary-sub { margin-top: 12px; }
 
   @media (min-width: 980px) {
     #appView {
-      grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto auto auto auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+      grid-template-areas:
+        "log notes cal"
+        "wb focus apps"
+        "rg bal lists";
       gap: 14px;
       align-items: start;
     }
 
-    #appView > .app-side { grid-column: 1; grid-row: 1 / span 4; }
-
-    #appView > .quick-log { grid-column: 2; grid-row: 1; align-self: stretch; }
-    #appView > .quick-notes { grid-column: 3; grid-row: 1; align-self: stretch; }
-
-    #appView > .quick-wellbeing { grid-column: 2 / -1; grid-row: 2; }
-    #appView > .quick-charts { grid-column: 2 / -1; grid-row: 3; }
-    #appView > .pane-lists { grid-column: 2 / -1; grid-row: 4; }
+    #appView > .quick-log { grid-area: log; }
+    #appView > .quick-notes { grid-area: notes; }
+    #appView > .side-calendar { grid-area: cal; }
+    #appView > .quick-wellbeing { grid-area: wb; }
+    #appView > .focus-card { grid-area: focus; }
+    #appView > .apps-card { grid-area: apps; }
+    #appView > .redgreen-card { grid-area: rg; }
+    #appView > .balance-card { grid-area: bal; }
+    #appView > .lists-card { grid-area: lists; }
   }
 
   .landing {
@@ -775,9 +838,14 @@
     padding: 9px 12px;
     background: var(--surface);
     border: 1px solid var(--border);
+    border-left: 2px solid var(--border);
     border-radius: 0;
     text-align: left;
   }
+
+  .feature:nth-child(1) { border-left-color: var(--accent); }
+  .feature:nth-child(2) { border-left-color: var(--blue); }
+  .feature:nth-child(3) { border-left-color: var(--amber); }
 
   .feature strong {
     font-size: 13px;
@@ -808,16 +876,20 @@
   <div class="brand">
     <span class="brand-dot" aria-hidden="true"></span>
     <div>
-      <h1>Folio</h1>
+      <h1>FOLIO</h1>
       <p class="brand-sub" id="todayLabel">—</p>
     </div>
   </div>
+  <nav class="topbar-nav" aria-label="View switch">
+    <button class="nav-pill active" id="viewDashBtn" type="button" aria-pressed="true">Dashboard</button>
+    <button class="nav-pill" id="viewDiaryBtn" type="button" aria-pressed="false">Diary</button>
+  </nav>
   <div class="topbar-actions">
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
+    <button class="btn small" id="themeBtn" type="button" aria-label="Switch to light theme">Light</button>
     <button class="btn small" id="syncBtn" type="button">Sync</button>
     <button class="btn small" id="backupBtn" type="button" title="Backup to Google Drive">Backup</button>
     <button class="btn small" id="exitPreviewBtn" type="button" hidden>Exit preview</button>
-    <button class="btn small" id="themeBtn" type="button" aria-label="Switch to light theme">Light</button>
     <span class="auth-slot" id="authSlot"></span>
   </div>
 </header>
@@ -828,7 +900,7 @@
       <div class="landing-left">
         <div class="landing-brand">
           <span class="brand-dot" aria-hidden="true"></span>
-          <h2 class="landing-title" id="landingTitle">Folio</h2>
+          <h2 class="landing-title" id="landingTitle">FOLIO</h2>
         </div>
         <p class="landing-pitch">
           A self-hosted personal life diary: log your day by voice or text, then browse every day in a calendar.
@@ -873,19 +945,11 @@
       <button class="btn" id="micBtn" type="button">Mic</button>
       <button class="btn primary" id="sendBtn" type="button">Send</button>
     </div>
-  </section>
-
-  <section class="card quick-card quick-wellbeing" data-accent="amber" aria-labelledby="wbHeading">
-    <div class="card-head">
-      <h2 id="wbHeading">Digital Wellbeing</h2>
-      <span class="hint" id="wbHint">screenshot → app minutes</span>
+    <div class="card-head sub-head">
+      <h2>Today's hours</h2>
+      <span class="hint" id="hoursCount"></span>
     </div>
-    <div class="row">
-      <label class="filebtn">
-        <input id="wbInput" type="file" accept="image/*" />
-        <span>Upload screenshot</span>
-      </label>
-    </div>
+    <ul class="list compact" id="hourList"></ul>
   </section>
 
   <section class="card quick-card quick-notes" data-accent="cyan" aria-labelledby="notesHeading">
@@ -908,41 +972,6 @@
     <div class="row">
       <button class="btn" id="noteSaveBtn" type="button">Save</button>
       <button class="btn primary" id="noteSummarizeBtn" type="button">Summarize &amp; Save</button>
-    </div>
-  </section>
-
-  <section class="grid charts quick-charts" aria-label="Daily charts">
-    <div class="card" data-accent="red">
-      <div class="card-head">
-        <h2>Hourly focus &amp; energy</h2>
-        <span class="hint">score 1–10</span>
-      </div>
-      <div class="chart" id="chartFocus" role="img" aria-label="Hourly focus and energy chart"></div>
-    </div>
-    <div class="card" data-accent="purple">
-      <div class="card-head">
-        <h2>Wellbeing minutes</h2>
-        <span class="hint" id="appsHint">today</span>
-      </div>
-      <div class="chart" id="chartApps" role="img" aria-label="Digital wellbeing minutes by app"></div>
-    </div>
-  </section>
-
-  <div class="app-side">
-  <section class="grid charts side-stats" aria-label="Analytics charts">
-    <div class="card" data-accent="red">
-      <div class="card-head">
-        <h2>Red vs Green</h2>
-        <span class="hint">total hours</span>
-      </div>
-      <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
-    </div>
-    <div class="card" data-accent="purple">
-      <div class="card-head">
-        <h2>Daily balance</h2>
-        <span class="hint">recent days</span>
-      </div>
-      <div class="chart" id="chartStats" role="img" aria-label="Daily green and red hours"></div>
     </div>
   </section>
 
@@ -972,30 +1001,61 @@
       <div id="dayContent"></div>
     </div>
   </section>
-  </div>
 
-  <section class="grid lists pane-lists" aria-label="Today's entries">
-    <div class="card">
-      <div class="card-head">
-        <h2>Today's hours</h2>
-        <span class="hint" id="hoursCount"></span>
-      </div>
-      <ul class="list" id="hourList"></ul>
+  <section class="card quick-card quick-wellbeing" data-accent="amber" aria-labelledby="wbHeading">
+    <div class="card-head">
+      <h2 id="wbHeading">Digital Wellbeing</h2>
+      <span class="hint" id="wbHint">screenshot → app minutes</span>
     </div>
-    <div class="card">
-      <div class="card-head">
-        <h2>Ideas</h2>
-        <span class="hint" id="ideasCount"></span>
-      </div>
-      <ul class="list" id="ideaList"></ul>
+    <div class="row">
+      <label class="filebtn">
+        <input id="wbInput" type="file" accept="image/*" />
+        <span>Upload screenshot</span>
+      </label>
     </div>
-    <div class="card">
-      <div class="card-head">
-        <h2>Books</h2>
-        <span class="hint" id="booksCount"></span>
-      </div>
-      <ul class="list" id="bookList"></ul>
+  </section>
+
+  <section class="card focus-card" data-accent="red" aria-labelledby="focusHeading">
+    <div class="card-head">
+      <h2 id="focusHeading">Hourly focus &amp; energy</h2>
+      <span class="hint">score 1–10</span>
     </div>
+    <div class="chart" id="chartFocus" role="img" aria-label="Hourly focus and energy chart"></div>
+  </section>
+
+  <section class="card apps-card" data-accent="purple" aria-labelledby="appsHeading">
+    <div class="card-head">
+      <h2 id="appsHeading">Wellbeing minutes</h2>
+      <span class="hint" id="appsHint">today</span>
+    </div>
+    <div class="chart" id="chartApps" role="img" aria-label="Digital wellbeing minutes by app"></div>
+  </section>
+
+  <section class="card redgreen-card" data-accent="red" aria-labelledby="redGreenHeading">
+    <div class="card-head">
+      <h2 id="redGreenHeading">Red vs Green</h2>
+      <span class="hint">total hours</span>
+    </div>
+    <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
+  </section>
+
+  <section class="card balance-card" data-accent="purple" aria-labelledby="balanceHeading">
+    <div class="card-head">
+      <h2 id="balanceHeading">Daily balance</h2>
+      <span class="hint">recent days</span>
+    </div>
+    <div class="chart" id="chartStats" role="img" aria-label="Daily green and red hours"></div>
+  </section>
+
+  <section class="card lists-card" data-accent="purple" aria-labelledby="listsHeading">
+    <div class="card-head">
+      <h2 id="listsHeading">Ideas &amp; Books</h2>
+      <span class="hint">today</span>
+    </div>
+    <h3 class="diary-sub">Ideas <span class="hint" id="ideasCount"></span></h3>
+    <ul class="list compact" id="ideaList"></ul>
+    <h3 class="diary-sub">Books <span class="hint" id="booksCount"></span></h3>
+    <ul class="list compact" id="bookList"></ul>
   </section>
   </div>
 </main>
@@ -1026,16 +1086,16 @@
 
   const COLORS = {
     text: '#e6edf3',
-    muted: '#8b949e',
+    muted: '#8b98a5',
     accent: '#3fb950',
     red: '#f85149',
     purple: '#bc8cff',
     cyan: '#39c5cf',
-    card: '#161b22',
-    cardSoft: '#1c2128',
-    grid: 'rgba(139, 148, 158, 0.12)',
-    axis: '#30363d',
-    tooltipBorder: '#30363d'
+    card: '#131a22',
+    cardSoft: '#182230',
+    grid: 'rgba(139, 152, 165, 0.12)',
+    axis: '#22303d',
+    tooltipBorder: '#22303d'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1046,6 +1106,8 @@
     syncBtn: $('syncBtn'),
     backupBtn: $('backupBtn'),
     themeBtn: $('themeBtn'),
+    viewDashBtn: $('viewDashBtn'),
+    viewDiaryBtn: $('viewDiaryBtn'),
     authSlot: $('authSlot'),
     logText: $('logText'),
     logHint: $('logHint'),
@@ -1189,7 +1251,7 @@
     }
 
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'light' ? '#f6f8fa' : '#0d1117');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#f4f6f8' : '#0b0f14');
 
     if (persist) {
       try {
@@ -1221,6 +1283,14 @@
     if (dom.landingView) dom.landingView.hidden = !landingOn;
     if (dom.appView) dom.appView.hidden = landingOn;
     if (dom.exitPreviewBtn) dom.exitPreviewBtn.hidden = name !== 'preview';
+
+    if (!landingOn && chartsReady) {
+      requestAnimationFrame(() => {
+        ['focus', 'apps', 'redGreen', 'stats'].forEach((key) => {
+          if (charts[key]) charts[key].resize();
+        });
+      });
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -2347,6 +2417,15 @@
     dom.modeDashBtn.setAttribute('aria-selected', dayViewMode === 'dashboard' ? 'true' : 'false');
     dom.modeDiaryBtn.setAttribute('aria-selected', dayViewMode === 'diary' ? 'true' : 'false');
 
+    if (dom.viewDashBtn) {
+      dom.viewDashBtn.classList.toggle('active', dayViewMode === 'dashboard');
+      dom.viewDashBtn.setAttribute('aria-pressed', dayViewMode === 'dashboard' ? 'true' : 'false');
+    }
+    if (dom.viewDiaryBtn) {
+      dom.viewDiaryBtn.classList.toggle('active', dayViewMode === 'diary');
+      dom.viewDiaryBtn.setAttribute('aria-pressed', dayViewMode === 'diary' ? 'true' : 'false');
+    }
+
     renderDay();
   }
 
@@ -2392,7 +2471,12 @@
     const screen = apps.reduce((total, row) => total + (finiteOrNull(row.minutes) || 0), 0);
 
     const chips = make('div', 'day-chips');
-    const addChip = (label, value) => chips.appendChild(make('span', 'chip', label + ': ' + value));
+    const addChip = (label, value) => {
+      const tile = make('div', 'day-stat');
+      tile.appendChild(make('span', 'day-stat-label', label));
+      tile.appendChild(make('span', 'day-stat-value', value));
+      chips.appendChild(tile);
+    };
 
     addChip('Hours', hours.length);
     addChip('Focus', focusAvg === null ? '—' : focusAvg.toFixed(1));
@@ -2886,6 +2970,20 @@
     dom.modeDiaryBtn.addEventListener('click', () => {
       setDayMode('diary');
     });
+
+    if (dom.viewDashBtn) {
+      dom.viewDashBtn.addEventListener('click', () => {
+        if (currentUser) showView('app');
+        setDayMode('dashboard');
+      });
+    }
+
+    if (dom.viewDiaryBtn) {
+      dom.viewDiaryBtn.addEventListener('click', () => {
+        if (currentUser) showView('app');
+        setDayMode('diary');
+      });
+    }
 
     if (dom.previewBtn) {
       dom.previewBtn.addEventListener('click', () => {
