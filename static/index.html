@@ -53,21 +53,21 @@
 
   [data-theme="light"] {
     color-scheme: light;
-    --bg: #f4f6f8;
-    --surface: #ffffff;
-    --surface-2: #eef1f4;
-    --border: #ccd4dc;
-    --text: #151a1f;
-    --muted: #4b5560;
-    --accent: #1a7f37;
-    --warn: #9a6700;
-    --red: #cf222e;
-    --green: #1a7f37;
-    --cyan: #1b7c83;
-    --amber: #9a6700;
-    --blue: #0969da;
-    --purple: #8250df;
-    --topbar-bg: rgba(244, 246, 248, 0.95);
+    --bg: #f4efe6;
+    --surface: #fbf8f1;
+    --surface-2: #ece4d5;
+    --border: #d5cab6;
+    --text: #2f281e;
+    --muted: #6e6251;
+    --accent: #3f7a44;
+    --warn: #a06a12;
+    --red: #b8443a;
+    --green: #3f7a44;
+    --cyan: #2a7a80;
+    --amber: #a06a12;
+    --blue: #3a66a0;
+    --purple: #71519c;
+    --topbar-bg: rgba(244, 239, 230, 0.95);
     --card: var(--surface);
     --card-2: var(--surface-2);
     --line: var(--border);
@@ -84,6 +84,7 @@
     color: var(--text);
     font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -163,7 +164,17 @@
     .topbar-actions { order: 3; justify-content: flex-start; }
   }
 
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .brand h1 { transition: color 180ms ease; }
+  .brand:hover h1 { color: var(--accent); }
+  .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
   .brand-dot {
     flex: 0 0 auto;
@@ -258,7 +269,7 @@
   /* ---------- layout ---------- */
 
   main {
-    max-width: 1240px;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 14px 20px calc(48px + env(safe-area-inset-bottom));
     display: grid;
@@ -271,6 +282,7 @@
     border-radius: var(--radius);
     padding: 14px;
     min-width: 0;
+    transition: background-color 180ms ease, border-color 180ms ease;
   }
 
   .card[data-accent] {
@@ -713,7 +725,12 @@
   .toast.err { border-color: var(--amber); }
 
   @media (prefers-reduced-motion: reduce) {
-    * { transition-duration: 0.01ms !important; }
+    * {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   /* ---------- views ---------- */
@@ -721,14 +738,45 @@
   [hidden] { display: none !important; }
 
   #appView {
-    display: grid;
-    gap: 14px;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
+    display: block;
+    max-width: 1400px;
+    margin: 0 auto;
     min-width: 0;
   }
 
-  #appView > * { min-width: 0; }
+  .tab-pane { display: none; min-width: 0; }
+
+  .tab-pane.active {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    min-width: 0;
+    animation: paneIn 160ms ease-out;
+  }
+
+  @keyframes paneIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fluid-row,
+  .calendar-grid-2,
+  .analytics-grid,
+  .library-grid {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .calendar-grid-2 { align-items: start; }
+
+  .fluid-row > *,
+  .calendar-grid-2 > *,
+  .analytics-grid > *,
+  .library-grid > * { min-width: 0; }
 
   .quick-wellbeing { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .quick-wellbeing .card-head { margin-bottom: 0; flex: 1 1 auto; justify-content: flex-start; gap: 12px; }
@@ -737,38 +785,14 @@
   .side-calendar .cal-grid { gap: 3px; }
   .side-calendar .cal-day { height: 32px; }
 
-  .sub-head { margin-top: 14px; }
-  .sub-head h2 { color: var(--muted); }
-
   .focus-card .chart,
   .apps-card .chart,
   .redgreen-card .chart,
   .balance-card .chart { height: 240px; }
 
-  .lists-card .list.compact { max-height: 150px; }
-  .lists-card .list.compact + .diary-sub { margin-top: 12px; }
-
-  @media (min-width: 980px) {
-    #appView {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
-      grid-template-areas:
-        "log notes cal"
-        "wb focus apps"
-        "rg bal lists";
-      gap: 14px;
-      align-items: start;
-    }
-
-    #appView > .quick-log { grid-area: log; }
-    #appView > .quick-notes { grid-area: notes; }
-    #appView > .side-calendar { grid-area: cal; }
-    #appView > .quick-wellbeing { grid-area: wb; }
-    #appView > .focus-card { grid-area: focus; }
-    #appView > .apps-card { grid-area: apps; }
-    #appView > .redgreen-card { grid-area: rg; }
-    #appView > .balance-card { grid-area: bal; }
-    #appView > .lists-card { grid-area: lists; }
-  }
+  .hours-card .list { max-height: 260px; }
+  .day-inspector .list { max-height: 340px; }
+  .library-grid .list { max-height: 420px; }
 
   .landing {
     display: block;
@@ -886,7 +910,7 @@
   </nav>
   <div class="topbar-actions">
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
-    <button class="btn small" id="themeBtn" type="button" aria-label="Switch to light theme">Light</button>
+    <button class="btn small" id="themeBtn" type="button" aria-label="Switch to sepia theme">Sepia</button>
     <button class="btn small" id="syncBtn" type="button">Sync</button>
     <button class="btn small" id="backupBtn" type="button" title="Backup to Google Drive">Backup</button>
     <button class="btn small" id="exitPreviewBtn" type="button" hidden>Exit preview</button>
@@ -933,130 +957,163 @@
   </section>
 
   <div id="appView" hidden>
-  <section class="card quick-card quick-log" data-accent="green" aria-labelledby="logHeading">
-    <div class="card-head">
-      <h2 id="logHeading">Log</h2>
-      <span class="hint" id="logHint">type or dictate</span>
-    </div>
-    <label class="sr-only" for="logText">What happened today?</label>
-    <textarea id="logText" spellcheck="true"
-      placeholder="9 worked on the sync endpoint, 1pm lunch, 4 gym, read 20 pages of Deep Work…"></textarea>
-    <div class="row">
-      <button class="btn" id="micBtn" type="button">Mic</button>
-      <button class="btn primary" id="sendBtn" type="button">Send</button>
-    </div>
-    <div class="card-head sub-head">
-      <h2>Today's hours</h2>
-      <span class="hint" id="hoursCount"></span>
-    </div>
-    <ul class="list compact" id="hourList"></ul>
-  </section>
+    <section class="tab-pane active" id="paneHome" aria-label="Home">
+      <div class="fluid-row">
+        <section class="card quick-card quick-log" data-accent="green" aria-labelledby="logHeading">
+          <div class="card-head">
+            <h2 id="logHeading">Log</h2>
+            <span class="hint" id="logHint">type or dictate</span>
+          </div>
+          <label class="sr-only" for="logText">What happened today?</label>
+          <textarea id="logText" spellcheck="true"
+            placeholder="9 worked on the sync endpoint, 1pm lunch, 4 gym, read 20 pages of Deep Work…"></textarea>
+          <div class="row">
+            <button class="btn" id="micBtn" type="button">Mic</button>
+            <button class="btn primary" id="sendBtn" type="button">Send</button>
+          </div>
+        </section>
 
-  <section class="card quick-card quick-notes" data-accent="cyan" aria-labelledby="notesHeading">
-    <div class="card-head">
-      <h2 id="notesHeading">Notes</h2>
-      <span class="hint" id="notesHint">saves to today</span>
-    </div>
-    <label class="sr-only" for="noteText">Note</label>
-    <textarea id="noteText" spellcheck="true" placeholder="Something worth remembering…"></textarea>
-    <div class="row">
-      <label class="sr-only" for="noteTags">Tags</label>
-      <input id="noteTags" class="text-input" type="text" placeholder="tags, comma separated" />
-    </div>
-    <div class="row">
-      <label class="check">
-        <input id="noteMemory" type="checkbox" />
-        <span>Memory of the Day</span>
-      </label>
-    </div>
-    <div class="row">
-      <button class="btn" id="noteSaveBtn" type="button">Save</button>
-      <button class="btn primary" id="noteSummarizeBtn" type="button">Summarize &amp; Save</button>
-    </div>
-  </section>
-
-  <section class="card side-calendar" data-accent="blue" aria-labelledby="calendarHeading">
-    <div class="card-head">
-      <h2 id="calendarHeading">Calendar</h2>
-      <span class="hint" id="calendarHint">tap a day to inspect</span>
-    </div>
-
-    <div class="calendar-toolbar">
-      <button class="btn small" id="calPrev" type="button" aria-label="Previous month">‹</button>
-      <span class="cal-month-label" id="calMonthLabel">—</span>
-      <button class="btn small" id="calNext" type="button" aria-label="Next month">›</button>
-      <button class="btn small" id="calToday" type="button">Today</button>
-    </div>
-
-    <div class="cal-grid" id="calGrid" aria-label="Month grid"></div>
-
-    <div class="day-panel">
-      <div class="card-head">
-        <h2 id="dayDate">Select a day</h2>
-        <div class="mode-toggle" role="tablist" aria-label="Day view mode">
-          <button class="btn small active" id="modeDashBtn" type="button" role="tab" aria-selected="true">Dashboard</button>
-          <button class="btn small" id="modeDiaryBtn" type="button" role="tab" aria-selected="false">Diary</button>
-        </div>
+        <section class="card quick-card quick-notes" data-accent="cyan" aria-labelledby="notesHeading">
+          <div class="card-head">
+            <h2 id="notesHeading">Notes</h2>
+            <span class="hint" id="notesHint">saves to today</span>
+          </div>
+          <label class="sr-only" for="noteText">Note</label>
+          <textarea id="noteText" spellcheck="true" placeholder="Something worth remembering…"></textarea>
+          <div class="row">
+            <label class="sr-only" for="noteTags">Tags</label>
+            <input id="noteTags" class="text-input" type="text" placeholder="tags, comma separated" />
+          </div>
+          <div class="row">
+            <label class="check">
+              <input id="noteMemory" type="checkbox" />
+              <span>Memory of the Day</span>
+            </label>
+          </div>
+          <div class="row">
+            <button class="btn" id="noteSaveBtn" type="button">Save</button>
+            <button class="btn primary" id="noteSummarizeBtn" type="button">Summarize &amp; Save</button>
+          </div>
+        </section>
       </div>
-      <div id="dayContent"></div>
-    </div>
-  </section>
 
-  <section class="card quick-card quick-wellbeing" data-accent="amber" aria-labelledby="wbHeading">
-    <div class="card-head">
-      <h2 id="wbHeading">Digital Wellbeing</h2>
-      <span class="hint" id="wbHint">screenshot → app minutes</span>
-    </div>
-    <div class="row">
-      <label class="filebtn">
-        <input id="wbInput" type="file" accept="image/*" />
-        <span>Upload screenshot</span>
-      </label>
-    </div>
-  </section>
+      <section class="card hours-card" data-accent="green" aria-labelledby="hoursHeading">
+        <div class="card-head">
+          <h2 id="hoursHeading">Today's hours</h2>
+          <span class="hint" id="hoursCount"></span>
+        </div>
+        <div class="day-chips" id="homeStats"></div>
+        <ul class="list" id="hourList"></ul>
+      </section>
+    </section>
 
-  <section class="card focus-card" data-accent="red" aria-labelledby="focusHeading">
-    <div class="card-head">
-      <h2 id="focusHeading">Hourly focus &amp; energy</h2>
-      <span class="hint">score 1–10</span>
-    </div>
-    <div class="chart" id="chartFocus" role="img" aria-label="Hourly focus and energy chart"></div>
-  </section>
+    <section class="tab-pane" id="paneCalendar" aria-label="Calendar">
+      <div class="calendar-grid-2">
+        <section class="card side-calendar" data-accent="blue" aria-labelledby="calendarHeading">
+          <div class="card-head">
+            <h2 id="calendarHeading">Calendar</h2>
+            <span class="hint" id="calendarHint">tap a day to inspect</span>
+          </div>
 
-  <section class="card apps-card" data-accent="purple" aria-labelledby="appsHeading">
-    <div class="card-head">
-      <h2 id="appsHeading">Wellbeing minutes</h2>
-      <span class="hint" id="appsHint">today</span>
-    </div>
-    <div class="chart" id="chartApps" role="img" aria-label="Digital wellbeing minutes by app"></div>
-  </section>
+          <div class="calendar-toolbar">
+            <button class="btn small" id="calPrev" type="button" aria-label="Previous month">‹</button>
+            <span class="cal-month-label" id="calMonthLabel">—</span>
+            <button class="btn small" id="calNext" type="button" aria-label="Next month">›</button>
+            <button class="btn small" id="calToday" type="button">Today</button>
+          </div>
 
-  <section class="card redgreen-card" data-accent="red" aria-labelledby="redGreenHeading">
-    <div class="card-head">
-      <h2 id="redGreenHeading">Red vs Green</h2>
-      <span class="hint">total hours</span>
-    </div>
-    <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
-  </section>
+          <div class="cal-grid" id="calGrid" aria-label="Month grid"></div>
+        </section>
 
-  <section class="card balance-card" data-accent="purple" aria-labelledby="balanceHeading">
-    <div class="card-head">
-      <h2 id="balanceHeading">Daily balance</h2>
-      <span class="hint">recent days</span>
-    </div>
-    <div class="chart" id="chartStats" role="img" aria-label="Daily green and red hours"></div>
-  </section>
+        <section class="card day-inspector" data-accent="blue" aria-labelledby="dayDate">
+          <div class="card-head">
+            <h2 id="dayDate">Select a day</h2>
+            <div class="mode-toggle" role="tablist" aria-label="Day view mode">
+              <button class="btn small active" id="modeDashBtn" type="button" role="tab" aria-selected="true">Dashboard</button>
+              <button class="btn small" id="modeDiaryBtn" type="button" role="tab" aria-selected="false">Diary</button>
+            </div>
+          </div>
+          <div id="dayContent"></div>
+        </section>
+      </div>
+    </section>
 
-  <section class="card lists-card" data-accent="purple" aria-labelledby="listsHeading">
-    <div class="card-head">
-      <h2 id="listsHeading">Ideas &amp; Books</h2>
-      <span class="hint">today</span>
-    </div>
-    <h3 class="diary-sub">Ideas <span class="hint" id="ideasCount"></span></h3>
-    <ul class="list compact" id="ideaList"></ul>
-    <h3 class="diary-sub">Books <span class="hint" id="booksCount"></span></h3>
-    <ul class="list compact" id="bookList"></ul>
-  </section>
+    <section class="tab-pane" id="paneAnalytics" aria-label="Analytics">
+      <section class="card quick-card quick-wellbeing" data-accent="amber" aria-labelledby="wbHeading">
+        <div class="card-head">
+          <h2 id="wbHeading">Digital Wellbeing</h2>
+          <span class="hint" id="wbHint">screenshot → app minutes</span>
+        </div>
+        <div class="row">
+          <label class="filebtn">
+            <input id="wbInput" type="file" accept="image/*" />
+            <span>Upload screenshot</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="analytics-grid">
+        <section class="card focus-card" data-accent="red" aria-labelledby="focusHeading">
+          <div class="card-head">
+            <h2 id="focusHeading">Hourly focus &amp; energy</h2>
+            <span class="hint">score 1–10</span>
+          </div>
+          <div class="chart" id="chartFocus" role="img" aria-label="Hourly focus and energy chart"></div>
+        </section>
+
+        <section class="card apps-card" data-accent="purple" aria-labelledby="appsHeading">
+          <div class="card-head">
+            <h2 id="appsHeading">Wellbeing minutes</h2>
+            <span class="hint" id="appsHint">today</span>
+          </div>
+          <div class="chart" id="chartApps" role="img" aria-label="Digital wellbeing minutes by app"></div>
+        </section>
+
+        <section class="card redgreen-card" data-accent="red" aria-labelledby="redGreenHeading">
+          <div class="card-head">
+            <h2 id="redGreenHeading">Red vs Green</h2>
+            <span class="hint">total hours</span>
+          </div>
+          <div class="chart" id="chartRedGreen" role="img" aria-label="Green versus red hours"></div>
+        </section>
+
+        <section class="card balance-card" data-accent="purple" aria-labelledby="balanceHeading">
+          <div class="card-head">
+            <h2 id="balanceHeading">Daily balance</h2>
+            <span class="hint">recent days</span>
+          </div>
+          <div class="chart" id="chartStats" role="img" aria-label="Daily green and red hours"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="tab-pane" id="paneLibrary" aria-label="Library">
+      <div class="library-grid">
+        <section class="card" data-accent="amber" aria-labelledby="ideasHeading">
+          <div class="card-head">
+            <h2 id="ideasHeading">Ideas</h2>
+            <span class="hint" id="ideasCount"></span>
+          </div>
+          <ul class="list" id="ideaList"></ul>
+        </section>
+
+        <section class="card" data-accent="purple" aria-labelledby="booksHeading">
+          <div class="card-head">
+            <h2 id="booksHeading">Books</h2>
+            <span class="hint" id="booksCount"></span>
+          </div>
+          <ul class="list" id="bookList"></ul>
+        </section>
+
+        <section class="card" data-accent="cyan" aria-labelledby="notesListHeading">
+          <div class="card-head">
+            <h2 id="notesListHeading">Notes &amp; Memories</h2>
+            <span class="hint" id="notesCount"></span>
+          </div>
+          <ul class="list" id="noteList"></ul>
+        </section>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -1108,6 +1165,18 @@
     themeBtn: $('themeBtn'),
     viewDashBtn: $('viewDashBtn'),
     viewDiaryBtn: $('viewDiaryBtn'),
+    viewHomeBtn: $('viewHomeBtn'),
+    viewCalBtn: $('viewCalBtn'),
+    viewAnalyticsBtn: $('viewAnalyticsBtn'),
+    viewLibraryBtn: $('viewLibraryBtn'),
+    brandHome: $('brandHome'),
+    paneHome: $('paneHome'),
+    paneCalendar: $('paneCalendar'),
+    paneAnalytics: $('paneAnalytics'),
+    paneLibrary: $('paneLibrary'),
+    homeStats: $('homeStats'),
+    noteList: $('noteList'),
+    notesCount: $('notesCount'),
     authSlot: $('authSlot'),
     logText: $('logText'),
     logHint: $('logHint'),
@@ -1243,15 +1312,15 @@
     redrawChartsForTheme();
 
     if (dom.themeBtn) {
-      dom.themeBtn.textContent = next === 'light' ? 'Dark' : 'Light';
+      dom.themeBtn.textContent = next === 'light' ? 'Dark' : 'Sepia';
       dom.themeBtn.setAttribute(
         'aria-label',
-        next === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
+        next === 'light' ? 'Switch to dark theme' : 'Switch to sepia theme'
       );
     }
 
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'light' ? '#f4f6f8' : '#0b0f14');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#f4efe6' : '#0b0f14');
 
     if (persist) {
       try {
@@ -1291,6 +1360,47 @@
         });
       });
     }
+  }
+
+  const TAB_KEYS = ['home', 'calendar', 'analytics', 'library'];
+
+  function setTab(name) {
+    const next = TAB_KEYS.indexOf(name) >= 0 ? name : 'home';
+
+    const pairs = [
+      ['home', dom.viewHomeBtn, dom.paneHome],
+      ['calendar', dom.viewCalBtn, dom.paneCalendar],
+      ['analytics', dom.viewAnalyticsBtn, dom.paneAnalytics],
+      ['library', dom.viewLibraryBtn, dom.paneLibrary]
+    ];
+
+    pairs.forEach((pair) => {
+      const active = pair[0] === next;
+      if (pair[1]) {
+        pair[1].classList.toggle('active', active);
+        pair[1].setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      if (pair[2]) pair[2].classList.toggle('active', active);
+    });
+
+    // Charts are laid out inside a hidden pane at init time; resize once shown.
+    if (next === 'analytics' && chartsReady) {
+      requestAnimationFrame(() => {
+        ['focus', 'apps', 'redGreen', 'stats'].forEach((key) => {
+          if (charts[key]) charts[key].resize();
+        });
+      });
+    }
+
+    return next;
+  }
+
+  // Brand click: default Home tab + today's date.
+  function goHome() {
+    setTab('home');
+    if (currentUser) showView('app');
+    calendarCursor = kolkataNowParts();
+    selectDate(kolkataDate());
   }
 
   /* ------------------------------------------------------------------ */
@@ -2106,6 +2216,36 @@
     });
   }
 
+  function renderLibraryNotes() {
+    const list = dom.noteList;
+    if (!list) return;
+
+    if (dom.notesCount) {
+      dom.notesCount.textContent = notesIndex.length ? notesIndex.length + ' saved' : '';
+    }
+
+    list.textContent = '';
+
+    if (!notesIndex.length) {
+      list.appendChild(emptyItem('No notes saved yet'));
+      return;
+    }
+
+    notesIndex.slice(0, 40).forEach((note) => {
+      const item = make('li');
+      const body = make('span', 'body');
+      body.appendChild(make('span', 'activity', truncate(note.title || note.raw_content || 'Note', 90)));
+
+      const bits = [note.log_date, note.tags, note.is_memory ? 'memory' : ''].filter(Boolean);
+      body.appendChild(make('span', 'meta', bits.join(' \u00b7 ')));
+      item.appendChild(body);
+
+      const memory = Boolean(note.is_memory);
+      item.appendChild(make('span', 'tag' + (memory ? ' note' : ''), memory ? 'memory' : 'note'));
+      list.appendChild(item);
+    });
+  }
+
   /* ------------------------------------------------------------------ */
   /* rendering — dashboard                                                */
   /* ------------------------------------------------------------------ */
@@ -2135,6 +2275,37 @@
     renderHourList(todayHours);
     renderIdeaList(todayIdeas);
     renderBookList(todayBooks);
+    renderHomeStats(todayHours, todayIdeas, todayBooks, todayApps);
+  }
+
+  function renderHomeStats(todayHours, todayIdeas, todayBooks, todayApps) {
+    const container = dom.homeStats;
+    if (!container) return;
+
+    container.textContent = '';
+
+    const focusValues = todayHours
+      .map((row) => finiteOrNull(row.focus_score))
+      .filter((value) => value !== null);
+    const focusAvg = focusValues.length
+      ? focusValues.reduce((total, value) => total + value, 0) / focusValues.length
+      : null;
+    const distraction = todayHours.reduce((total, row) => total + (finiteOrNull(row.distraction_mins) || 0), 0);
+    const screen = todayApps.reduce((total, row) => total + (finiteOrNull(row.minutes) || 0), 0);
+
+    const add = (label, value) => {
+      const tile = make('div', 'day-stat');
+      tile.appendChild(make('span', 'day-stat-label', label));
+      tile.appendChild(make('span', 'day-stat-value', value));
+      container.appendChild(tile);
+    };
+
+    add('Hours', todayHours.length);
+    add('Focus', focusAvg === null ? '—' : focusAvg.toFixed(1));
+    add('Distraction', distraction + 'm');
+    add('Screen', screen + 'm');
+    add('Ideas', todayIdeas.length);
+    add('Books', todayBooks.length);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2223,6 +2394,7 @@
       notesIndex = [];
       if (!silent) toast('Notes unavailable: ' + err.message, 'err');
     }
+    renderLibraryNotes();
   }
 
   async function refreshStats(silent) {
@@ -2668,6 +2840,7 @@
       const saved = await postJson('/api/notes', body);
 
       if (saved && saved.id) notesIndex.unshift(saved);
+      renderLibraryNotes();
 
       dom.noteText.value = '';
       dom.noteTags.value = '';
@@ -2896,6 +3069,7 @@
     renderAnalytics();
     renderCalendar();
     updateNotesHint();
+    renderLibraryNotes();
     renderDay();
 
     setBadge(badgeText || 'sign in', badgeText === 'signed out' ? '' : 'warn');
@@ -2985,6 +3159,29 @@
       });
     }
 
+    [
+      [dom.viewHomeBtn, 'home'],
+      [dom.viewCalBtn, 'calendar'],
+      [dom.viewAnalyticsBtn, 'analytics'],
+      [dom.viewLibraryBtn, 'library']
+    ].forEach((pair) => {
+      if (!pair[0]) return;
+      pair[0].addEventListener('click', () => {
+        if (currentUser) showView('app');
+        setTab(pair[1]);
+      });
+    });
+
+    if (dom.brandHome) {
+      dom.brandHome.addEventListener('click', goHome);
+      dom.brandHome.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          goHome();
+        }
+      });
+    }
+
     if (dom.previewBtn) {
       dom.previewBtn.addEventListener('click', () => {
         // Local UI inspection only — no session or token is created.
@@ -3010,6 +3207,7 @@
     setupSpeech();
     wireEvents();
     setDayMode('dashboard');
+    setTab('home');
     updateNotesHint();
     renderCalendar();
 
