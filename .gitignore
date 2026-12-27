@@ -1,7 +1,14 @@
-/target
+target/
 .env
+.env.*
+!.env.example
 *.db
-*.db-shm
 *.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+client_secret*.json
+token*.json
 .aider*
-life_sys.db*

@@ -1,6 +1,6 @@
 {
-  "name": "Life.sys",
-  "short_name": "Life.sys",
+  "name": "Folio",
+  "short_name": "Folio",
   "description": "Log your day. See your focus, energy and screen time.",
   "display": "standalone",
   "orientation": "portrait-primary",
