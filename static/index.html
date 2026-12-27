@@ -554,6 +554,27 @@
   .tag.idea { color: var(--amber); }
   .tag.book { color: var(--purple); }
 
+  .entry-del {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin-left: 6px;
+    padding: 0;
+    line-height: 1;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    opacity: 0.45;
+    transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .entry-del:hover { opacity: 1; color: var(--red); border-color: var(--red); }
+  .entry-del:focus-visible { opacity: 1; outline: 2px solid var(--red); outline-offset: 1px; }
+
   .empty {
     color: var(--muted);
     font-size: 13px;
@@ -2167,7 +2188,53 @@
     return make('li', 'empty', message);
   }
 
-  function entryItem(timeText, title, meta, tagText, tagClass) {
+  const DELETE_PATHS = {
+    log: '/api/logs/',
+    note: '/api/notes/',
+    idea: '/api/ideas/',
+    book: '/api/books/'
+  };
+
+  async function deleteEntry(kind, id) {
+    const numericId = finiteOrNull(id);
+    if (numericId === null || !DELETE_PATHS[kind]) return;
+    if (!window.confirm('Delete this entry?')) return;
+
+    if (!currentUser) {
+      toast('Sign in before deleting', 'err');
+      return;
+    }
+
+    try {
+      await requestJson(DELETE_PATHS[kind] + numericId, { method: 'DELETE' });
+      toast('Deleted', 'ok');
+      await refreshAll({ silent: true });
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+      } else {
+        toast('Delete failed: ' + err.message, 'err');
+      }
+    }
+  }
+
+  function deleteButton(kind, id) {
+    const numericId = finiteOrNull(id);
+    if (numericId === null) return null;
+
+    const button = make('button', 'entry-del', '\u00d7');
+    button.type = 'button';
+    button.title = 'Delete';
+    button.setAttribute('aria-label', 'Delete entry');
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      deleteEntry(kind, numericId);
+    });
+
+    return button;
+  }
+
+  function entryItem(timeText, title, meta, tagText, tagClass, kind, id) {
     const item = make('li');
     if (timeText) item.appendChild(make('span', 'hour', timeText));
 
@@ -2179,6 +2246,9 @@
     if (tagText) {
       item.appendChild(make('span', 'tag' + (tagClass ? ' ' + tagClass : ''), tagText));
     }
+
+    const del = deleteButton(kind, id);
+    if (del) item.appendChild(del);
 
     return item;
   }
@@ -2210,6 +2280,10 @@
 
       item.appendChild(body);
       if (row.needs_review) item.appendChild(make('span', 'tag', 'review'));
+
+      const del = deleteButton('log', row.id);
+      if (del) item.appendChild(del);
+
       dom.hourList.appendChild(item);
     });
   }
@@ -2237,6 +2311,10 @@
         body.appendChild(make('span', 'meta', bits.join(' \u00b7 ')));
 
         item.appendChild(body);
+
+        const del = deleteButton('idea', row.id);
+        if (del) item.appendChild(del);
+
         dom.ideaList.appendChild(item);
       });
   }
@@ -2260,6 +2338,10 @@
       body.appendChild(make('span', 'meta', bits.join(' \u00b7 ')));
 
       item.appendChild(body);
+
+      const del = deleteButton('book', row.id);
+      if (del) item.appendChild(del);
+
       dom.bookList.appendChild(item);
     });
   }
@@ -2290,6 +2372,10 @@
 
       const memory = Boolean(note.is_memory);
       item.appendChild(make('span', 'tag' + (memory ? ' note' : ''), memory ? 'memory' : 'note'));
+
+      const del = deleteButton('note', note.id);
+      if (del) item.appendChild(del);
+
       list.appendChild(item);
     });
   }
@@ -2722,7 +2808,9 @@
           hourLabel(row.hour_slot),
           row.activity || row.category || 'Hour',
           meta,
-          row.needs_review ? 'review' : ''
+          row.needs_review ? 'review' : '',
+          'log',
+          row.id
         ));
       });
       dom.dayContent.appendChild(list);
@@ -2738,7 +2826,9 @@
           note.title || truncate(note.raw_content, 90),
           meta,
           'note',
-          'note'
+          'note',
+          'note',
+          note.id
         ));
       });
       dom.dayContent.appendChild(list);
@@ -2778,7 +2868,9 @@
         title: row.activity || row.category || 'Hour',
         meta: meta,
         badge: row.needs_review ? 'review' : '',
-        badgeClass: ''
+        badgeClass: '',
+        kind: 'log',
+        id: row.id
       });
     });
 
@@ -2790,7 +2882,9 @@
         title: row.title || truncate(row.raw_content, 90),
         meta: [row.tags, row.is_memory ? 'memory' : '', row.summary].filter(Boolean).join(' \u00b7 '),
         badge: 'note',
-        badgeClass: 'note'
+        badgeClass: 'note',
+        kind: 'note',
+        id: row.id
       });
     });
 
@@ -2802,7 +2896,9 @@
         title: row.title || truncate(row.raw_idea, 90),
         meta: [row.tags, row.status].filter(Boolean).join(' \u00b7 '),
         badge: 'idea',
-        badgeClass: 'idea'
+        badgeClass: 'idea',
+        kind: 'idea',
+        id: row.id
       });
     });
 
@@ -2816,7 +2912,9 @@
           row.key_takeaway
         ].filter(Boolean).join(' \u00b7 '),
         badge: 'book',
-        badgeClass: 'book'
+        badgeClass: 'book',
+        kind: 'book',
+        id: row.id
       });
     });
 
@@ -2840,6 +2938,9 @@
       if (event.badge) {
         item.appendChild(make('span', 'tag' + (event.badgeClass ? ' ' + event.badgeClass : ''), event.badge));
       }
+
+      const del = deleteButton(event.kind, event.id);
+      if (del) item.appendChild(del);
 
       list.appendChild(item);
     });
@@ -2872,7 +2973,7 @@
       return;
     }
 
-    const targetDate = selectedDate || kolkataDate();
+    const targetDate = (dom.entryDate && dom.entryDate.value) || selectedDate || kolkataDate();
     const body = {
       raw_content: raw,
       log_date: targetDate,
@@ -2939,13 +3040,15 @@
       return;
     }
 
+    const targetDate = (dom.entryDate && dom.entryDate.value) || selectedDate || kolkataDate();
+
     dom.sendBtn.disabled = true;
     dom.logHint.textContent = 'extracting\u2026';
 
     try {
       const result = await postJson('/api/log', {
         text: text,
-        log_date: kolkataDate(),
+        log_date: targetDate,
         current_local_time: new Date().toISOString()
       });
 

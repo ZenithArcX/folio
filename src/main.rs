@@ -4,7 +4,7 @@ use anyhow::Context;
 use axum::{
     http::{header, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
     Json, Router,
 };
 use serde_json::{json, Value};
@@ -12,6 +12,7 @@ use sqlx::sqlite::SqlitePoolOptions;
 
 mod auth;
 mod auth_routes;
+mod deletes;
 mod drive_sync;
 mod ingest;
 mod notes;
@@ -70,6 +71,10 @@ async fn main() -> anyhow::Result<()> {
             get(notes::get_notes).post(notes::post_notes),
         )
         .route("/api/day", get(notes::get_day))
+        .route("/api/logs/{id}", delete(deletes::delete_log))
+        .route("/api/notes/{id}", delete(deletes::delete_note))
+        .route("/api/ideas/{id}", delete(deletes::delete_idea))
+        .route("/api/books/{id}", delete(deletes::delete_book))
         .route("/api/stats", get(notes::get_stats))
         .route("/api/drive/backup", post(drive_sync::backup))
         .route("/api/auth/google", post(auth_routes::google_signin))
