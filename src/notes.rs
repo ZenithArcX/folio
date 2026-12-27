@@ -6,8 +6,9 @@
 //! `GET  /api/stats`  per-day green/red hours, distraction, wellbeing, notes
 
 use axum::{
-    extract::{Query, State},
-    response::IntoResponse,
+    extract::{rejection::JsonRejection, Query, State},
+    http::HeaderMap,
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{Duration as ChronoDuration, NaiveDate, SecondsFormat, Utc};
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Value};
 use sqlx::{FromRow, SqlitePool};
 
+use crate::auth::extract_user_id;
 use crate::ingest::{
     call_gemini, gemini_config, resolve_log_date, strip_code_fences, truncate_chars, ApiError,
 };
@@ -84,15 +86,27 @@ pub struct CreateNoteRequest {
 
 pub async fn post_notes(
     State(pool): State<SqlitePool>,
-    Json(req): Json<CreateNoteRequest>,
-) -> impl IntoResponse {
-    handle_create(pool, req).await.into_response()
+    headers: HeaderMap,
+    payload: Result<Json<CreateNoteRequest>, JsonRejection>,
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle_create(pool, user_id, payload).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
 async fn handle_create(
     pool: SqlitePool,
-    req: CreateNoteRequest,
+    user_id: String,
+    payload: Result<Json<CreateNoteRequest>, JsonRejection>,
 ) -> Result<Json<NoteRow>, ApiError> {
+    let Json(req) = payload.map_err(|rejection| ApiError::bad_request(rejection.body_text()))?;
+
     let raw_content = req.raw_content.trim();
     if raw_content.is_empty() {
         return Err(ApiError::bad_request(
@@ -134,10 +148,11 @@ async fn handle_create(
 
     let inserted = sqlx::query(
         "INSERT INTO notes (
-             log_date, title, raw_content, summary, tags, is_memory, created_at, updated_at
+             user_id, log_date, title, raw_content, summary, tags, is_memory, created_at, updated_at
          )
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
     )
+    .bind(user_id.as_str())
     .bind(&log_date)
     .bind(&title)
     .bind(raw_content)
@@ -279,13 +294,23 @@ pub struct NotesResponse {
 
 pub async fn get_notes(
     State(pool): State<SqlitePool>,
+    headers: HeaderMap,
     Query(params): Query<NotesQuery>,
-) -> impl IntoResponse {
-    handle_list(pool, params).await.into_response()
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle_list(pool, user_id, params).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
 async fn handle_list(
     pool: SqlitePool,
+    user_id: String,
     params: NotesQuery,
 ) -> Result<Json<NotesResponse>, ApiError> {
     let log_date = match params.log_date.as_deref().map(str::trim).filter(|raw| !raw.is_empty()) {
@@ -308,18 +333,20 @@ async fn handle_list(
         r#"
         SELECT id, log_date, title, raw_content, summary, tags, is_memory, created_at, updated_at
         FROM notes
-        WHERE (?1 IS NULL OR log_date = ?1)
+        WHERE user_id = ?1
+          AND (?2 IS NULL OR log_date = ?2)
           AND (
-                ?2 IS NULL
-             OR title       LIKE ?2 ESCAPE '\'
-             OR raw_content LIKE ?2 ESCAPE '\'
-             OR summary     LIKE ?2 ESCAPE '\'
-             OR tags        LIKE ?2 ESCAPE '\'
+                ?3 IS NULL
+             OR title       LIKE ?3 ESCAPE '\'
+             OR raw_content LIKE ?3 ESCAPE '\'
+             OR summary     LIKE ?3 ESCAPE '\'
+             OR tags        LIKE ?3 ESCAPE '\'
           )
         ORDER BY log_date DESC, id DESC
-        LIMIT ?3
+        LIMIT ?4
         "#,
     )
+    .bind(user_id.as_str())
     .bind(log_date.as_deref())
     .bind(pattern.as_deref())
     .bind(NOTES_LIMIT)
@@ -367,21 +394,35 @@ pub struct DayResponse {
 
 pub async fn get_day(
     State(pool): State<SqlitePool>,
+    headers: HeaderMap,
     Query(params): Query<DayQuery>,
-) -> impl IntoResponse {
-    handle_day(pool, params).await.into_response()
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle_day(pool, user_id, params).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
-async fn handle_day(pool: SqlitePool, params: DayQuery) -> Result<Json<DayResponse>, ApiError> {
+async fn handle_day(
+    pool: SqlitePool,
+    user_id: String,
+    params: DayQuery,
+) -> Result<Json<DayResponse>, ApiError> {
     let log_date = resolve_log_date(params.date.as_deref())?;
 
     let hourly_logs: Vec<HourlyLogRow> = sqlx::query_as(
         "SELECT id, log_date, hour_slot, raw_text, activity, category, focus_score,
                 distraction_mins, energy_level, needs_review, updated_at
          FROM hourly_logs
-         WHERE log_date = ?1
+         WHERE user_id = ?1 AND log_date = ?2
          ORDER BY hour_slot ASC",
     )
+    .bind(user_id.as_str())
     .bind(&log_date)
     .fetch_all(&pool)
     .await
@@ -390,9 +431,10 @@ async fn handle_day(pool: SqlitePool, params: DayQuery) -> Result<Json<DayRespon
     let books: Vec<BookRow> = sqlx::query_as(
         "SELECT id, log_date, book_title, pages_read, key_takeaway
          FROM books
-         WHERE log_date = ?1
+         WHERE user_id = ?1 AND log_date = ?2
          ORDER BY id DESC",
     )
+    .bind(user_id.as_str())
     .bind(&log_date)
     .fetch_all(&pool)
     .await
@@ -401,9 +443,10 @@ async fn handle_day(pool: SqlitePool, params: DayQuery) -> Result<Json<DayRespon
     let notes: Vec<NoteRow> = sqlx::query_as(
         "SELECT id, log_date, title, raw_content, summary, tags, is_memory, created_at, updated_at
          FROM notes
-         WHERE log_date = ?1
+         WHERE user_id = ?1 AND log_date = ?2
          ORDER BY id DESC",
     )
+    .bind(user_id.as_str())
     .bind(&log_date)
     .fetch_all(&pool)
     .await
@@ -412,9 +455,10 @@ async fn handle_day(pool: SqlitePool, params: DayQuery) -> Result<Json<DayRespon
     let wellbeing_apps: Vec<WellbeingAppRow> = sqlx::query_as(
         "SELECT id, log_date, app_name, minutes, category
          FROM wellbeing_apps
-         WHERE log_date = ?1
+         WHERE user_id = ?1 AND log_date = ?2
          ORDER BY minutes DESC, app_name ASC",
     )
+    .bind(user_id.as_str())
     .bind(&log_date)
     .fetch_all(&pool)
     .await
@@ -426,9 +470,10 @@ async fn handle_day(pool: SqlitePool, params: DayQuery) -> Result<Json<DayRespon
     let ideas: Vec<IdeaRow> = sqlx::query_as(
         "SELECT id, created_at, title, raw_idea, tags, status
          FROM ideas
-         WHERE created_at >= ?1 AND created_at < ?2
+         WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3
          ORDER BY id DESC",
     )
+    .bind(user_id.as_str())
     .bind(&window_start)
     .bind(&window_end)
     .fetch_all(&pool)
@@ -491,11 +536,22 @@ pub struct StatsResponse {
     pub days: Vec<DayStats>,
 }
 
-pub async fn get_stats(State(pool): State<SqlitePool>) -> impl IntoResponse {
-    handle_stats(pool).await.into_response()
+pub async fn get_stats(
+    State(pool): State<SqlitePool>,
+    headers: HeaderMap,
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle_stats(pool, user_id).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
-async fn handle_stats(pool: SqlitePool) -> Result<Json<StatsResponse>, ApiError> {
+async fn handle_stats(pool: SqlitePool, user_id: String) -> Result<Json<StatsResponse>, ApiError> {
     // Green: work, coding, study, fitness, health, reading, deep_work.
     // Red:   entertainment, distraction, social, gaming, other.
     // Categories outside both lists (food, sleep, chores, commute, planning,
@@ -506,11 +562,11 @@ async fn handle_stats(pool: SqlitePool) -> Result<Json<StatsResponse>, ApiError>
     let days: Vec<DayStats> = sqlx::query_as(
         r#"
         WITH days AS (
-            SELECT log_date FROM hourly_logs
+            SELECT log_date FROM hourly_logs    WHERE user_id = ?1
             UNION
-            SELECT log_date FROM wellbeing_apps
+            SELECT log_date FROM wellbeing_apps WHERE user_id = ?1
             UNION
-            SELECT log_date FROM notes
+            SELECT log_date FROM notes          WHERE user_id = ?1
         ),
         hours AS (
             SELECT log_date,
@@ -524,11 +580,13 @@ async fn handle_stats(pool: SqlitePool) -> Result<Json<StatsResponse>, ApiError>
                         ) THEN 1 ELSE 0 END) AS red_hours,
                    SUM(distraction_mins) AS distraction_mins
             FROM hourly_logs
+            WHERE user_id = ?1
             GROUP BY log_date
         ),
         apps AS (
             SELECT log_date, SUM(minutes) AS wellbeing_mins
             FROM wellbeing_apps
+            WHERE user_id = ?1
             GROUP BY log_date
         ),
         memo AS (
@@ -536,6 +594,7 @@ async fn handle_stats(pool: SqlitePool) -> Result<Json<StatsResponse>, ApiError>
                    COUNT(*) AS notes_count,
                    MAX(is_memory) AS has_memory
             FROM notes
+            WHERE user_id = ?1
             GROUP BY log_date
         )
         SELECT d.log_date                    AS log_date,

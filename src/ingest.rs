@@ -9,8 +9,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use axum::{
-    extract::State,
-    http::StatusCode,
+    extract::{rejection::JsonRejection, State},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -18,6 +18,8 @@ use chrono::{DateTime, Duration as ChronoDuration, NaiveDate, NaiveDateTime, Sec
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
+
+use crate::auth::extract_user_id;
 
 /// Asia/Kolkata is a fixed UTC+05:30 offset (no DST).
 const KOLKATA_OFFSET_SECS: i64 = 19_800;
@@ -322,12 +324,27 @@ pub(crate) fn gemini_config() -> Result<(String, String), ApiError> {
 
 pub async fn post_log(
     State(pool): State<SqlitePool>,
-    Json(req): Json<LogRequest>,
-) -> impl IntoResponse {
-    handle(pool, req).await.into_response()
+    headers: HeaderMap,
+    payload: Result<Json<LogRequest>, JsonRejection>,
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle(pool, user_id, payload).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
-async fn handle(pool: SqlitePool, req: LogRequest) -> Result<Json<LogResponse>, ApiError> {
+async fn handle(
+    pool: SqlitePool,
+    user_id: String,
+    payload: Result<Json<LogRequest>, JsonRejection>,
+) -> Result<Json<LogResponse>, ApiError> {
+    let Json(req) = payload.map_err(|rejection| ApiError::bad_request(rejection.body_text()))?;
+
     let text = req.text.trim();
     if text.is_empty() {
         return Err(ApiError::bad_request("`text` must be a non-empty string"));
@@ -343,7 +360,7 @@ async fn handle(pool: SqlitePool, req: LogRequest) -> Result<Json<LogResponse>, 
     let payload = extract(&api_key, &model, &log_date, &local_time, text).await?;
 
     let (upserted_hours, ideas_added, books_added) =
-        persist(&pool, &log_date, text, &payload).await?;
+        persist(&pool, &user_id, &log_date, text, &payload).await?;
 
     Ok(Json(LogResponse {
         log_date,
@@ -360,15 +377,27 @@ async fn handle(pool: SqlitePool, req: LogRequest) -> Result<Json<LogResponse>, 
 
 pub async fn post_wellbeing_screenshot(
     State(pool): State<SqlitePool>,
-    Json(req): Json<WellbeingScreenshotRequest>,
-) -> impl IntoResponse {
-    handle_wellbeing(pool, req).await.into_response()
+    headers: HeaderMap,
+    payload: Result<Json<WellbeingScreenshotRequest>, JsonRejection>,
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle_wellbeing(pool, user_id, payload).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
 async fn handle_wellbeing(
     pool: SqlitePool,
-    req: WellbeingScreenshotRequest,
+    user_id: String,
+    payload: Result<Json<WellbeingScreenshotRequest>, JsonRejection>,
 ) -> Result<Json<WellbeingScreenshotResponse>, ApiError> {
+    let Json(req) = payload.map_err(|rejection| ApiError::bad_request(rejection.body_text()))?;
+
     let image_data = strip_data_url_prefix(req.image_base64.trim());
     if image_data.is_empty() {
         return Err(ApiError::bad_request(
@@ -397,7 +426,7 @@ async fn handle_wellbeing(
     let payload =
         extract_wellbeing(&api_key, &model, &log_date, &mime_type, image_data).await?;
 
-    let (apps_upserted, apps) = persist_wellbeing(&pool, &log_date, &payload).await?;
+    let (apps_upserted, apps) = persist_wellbeing(&pool, &user_id, &log_date, &payload).await?;
 
     Ok(Json(WellbeingScreenshotResponse {
         log_date,
@@ -987,6 +1016,7 @@ fn wellbeing_response_schema() -> Value {
 
 async fn persist(
     pool: &SqlitePool,
+    user_id: &str,
     log_date: &str,
     raw_text: &str,
     payload: &IngestPayload,
@@ -1003,11 +1033,11 @@ async fn persist(
         sqlx::query(
             r#"
             INSERT INTO hourly_logs (
-                log_date, hour_slot, raw_text, activity, category,
+                user_id, log_date, hour_slot, raw_text, activity, category,
                 focus_score, distraction_mins, energy_level, needs_review, updated_at
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-            ON CONFLICT (log_date, hour_slot) DO UPDATE SET
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+            ON CONFLICT (user_id, log_date, hour_slot) DO UPDATE SET
                 raw_text         = excluded.raw_text,
                 activity         = excluded.activity,
                 category         = excluded.category,
@@ -1018,6 +1048,7 @@ async fn persist(
                 updated_at       = excluded.updated_at
             "#,
         )
+        .bind(user_id)
         .bind(log_date)
         .bind(i64::from(entry.hour_slot))
         .bind(raw_text)
@@ -1058,13 +1089,14 @@ async fn persist(
         };
 
         sqlx::query(
-            "INSERT INTO ideas (created_at, title, raw_idea, tags, status)
-             VALUES (?1, ?2, ?3, ?4, 'seed')",
+            "INSERT INTO ideas (created_at, title, raw_idea, tags, status, user_id)
+             VALUES (?1, ?2, ?3, ?4, 'seed', ?5)",
         )
         .bind(&updated_at)
         .bind(&title_value)
         .bind(body_value)
         .bind(idea.tags.trim())
+        .bind(user_id)
         .execute(&mut *tx)
         .await
         .map_err(|err| ApiError::internal(format!("failed to insert idea: {err}")))?;
@@ -1080,13 +1112,14 @@ async fn persist(
         }
 
         sqlx::query(
-            "INSERT INTO books (log_date, book_title, pages_read, key_takeaway)
-             VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO books (log_date, book_title, pages_read, key_takeaway, user_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
         )
         .bind(log_date)
         .bind(book_title)
         .bind(i64::from(book.pages_read))
         .bind(book.key_takeaway.trim())
+        .bind(user_id)
         .execute(&mut *tx)
         .await
         .map_err(|err| ApiError::internal(format!("failed to insert book: {err}")))?;
@@ -1107,6 +1140,7 @@ async fn persist(
 
 async fn persist_wellbeing(
     pool: &SqlitePool,
+    user_id: &str,
     log_date: &str,
     payload: &WellbeingPayload,
 ) -> Result<(u32, Vec<WellbeingAppEntry>), ApiError> {
@@ -1140,12 +1174,13 @@ async fn persist_wellbeing(
         };
 
         sqlx::query(
-            "INSERT INTO wellbeing_apps (log_date, app_name, minutes, category)
-             VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (log_date, app_name) DO UPDATE SET
+            "INSERT INTO wellbeing_apps (user_id, log_date, app_name, minutes, category)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (user_id, log_date, app_name) DO UPDATE SET
                  minutes  = excluded.minutes,
                  category = excluded.category",
         )
+        .bind(user_id)
         .bind(log_date)
         .bind(app_name)
         .bind(i64::from(app.minutes))

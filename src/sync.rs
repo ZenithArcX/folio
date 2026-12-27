@@ -5,13 +5,15 @@
 
 use axum::{
     extract::{Query, State},
-    response::IntoResponse,
+    http::HeaderMap,
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, NaiveDate, SecondsFormat, Timelike, Utc};
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::{FromRow, SqlitePool};
 
+use crate::auth::extract_user_id;
 use crate::ingest::ApiError;
 
 // ---------------------------------------------------------------------------
@@ -99,12 +101,25 @@ where
 
 pub async fn get_sync(
     State(pool): State<SqlitePool>,
+    headers: HeaderMap,
     Query(params): Query<SyncQuery>,
-) -> impl IntoResponse {
-    handle(pool, params).await.into_response()
+) -> Response {
+    let user_id = match extract_user_id(&headers) {
+        Ok(user_id) => user_id,
+        Err(err) => return err.into_response(),
+    };
+
+    match handle(pool, user_id, params).await {
+        Ok(json) => json.into_response(),
+        Err(err) => err.into_response(),
+    }
 }
 
-async fn handle(pool: SqlitePool, params: SyncQuery) -> Result<Json<SyncResponse>, ApiError> {
+async fn handle(
+    pool: SqlitePool,
+    user_id: String,
+    params: SyncQuery,
+) -> Result<Json<SyncResponse>, ApiError> {
     let since = normalize_since(params.since.as_deref())?;
     let log_date = normalize_log_date(params.log_date.as_deref())?;
 
@@ -112,10 +127,12 @@ async fn handle(pool: SqlitePool, params: SyncQuery) -> Result<Json<SyncResponse
         "SELECT id, log_date, hour_slot, raw_text, activity, category, focus_score,
                 distraction_mins, energy_level, needs_review, updated_at
          FROM hourly_logs
-         WHERE (?1 IS NULL OR updated_at >= ?1)
-           AND (?2 IS NULL OR log_date = ?2)
+         WHERE user_id = ?1
+           AND (?2 IS NULL OR updated_at >= ?2)
+           AND (?3 IS NULL OR log_date = ?3)
          ORDER BY log_date DESC, hour_slot DESC",
     )
+    .bind(user_id.as_str())
     .bind(since.as_deref())
     .bind(log_date.as_deref())
     .fetch_all(&pool)
@@ -125,9 +142,11 @@ async fn handle(pool: SqlitePool, params: SyncQuery) -> Result<Json<SyncResponse
     let ideas: Vec<IdeaRow> = sqlx::query_as(
         "SELECT id, created_at, title, raw_idea, tags, status
          FROM ideas
-         WHERE (?1 IS NULL OR created_at >= ?1)
+         WHERE user_id = ?1
+           AND (?2 IS NULL OR created_at >= ?2)
          ORDER BY id DESC",
     )
+    .bind(user_id.as_str())
     .bind(since.as_deref())
     .fetch_all(&pool)
     .await
@@ -136,9 +155,11 @@ async fn handle(pool: SqlitePool, params: SyncQuery) -> Result<Json<SyncResponse
     let books: Vec<BookRow> = sqlx::query_as(
         "SELECT id, log_date, book_title, pages_read, key_takeaway
          FROM books
-         WHERE (?1 IS NULL OR log_date = ?1)
+         WHERE user_id = ?1
+           AND (?2 IS NULL OR log_date = ?2)
          ORDER BY log_date DESC, id DESC",
     )
+    .bind(user_id.as_str())
     .bind(log_date.as_deref())
     .fetch_all(&pool)
     .await
@@ -147,9 +168,11 @@ async fn handle(pool: SqlitePool, params: SyncQuery) -> Result<Json<SyncResponse
     let wellbeing_apps: Vec<WellbeingAppRow> = sqlx::query_as(
         "SELECT id, log_date, app_name, minutes, category
          FROM wellbeing_apps
-         WHERE (?1 IS NULL OR log_date = ?1)
+         WHERE user_id = ?1
+           AND (?2 IS NULL OR log_date = ?2)
          ORDER BY log_date DESC, app_name ASC",
     )
+    .bind(user_id.as_str())
     .bind(log_date.as_deref())
     .fetch_all(&pool)
     .await
