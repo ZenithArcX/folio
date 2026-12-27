@@ -611,6 +611,7 @@ async fn handle_stats(pool: SqlitePool, user_id: String) -> Result<Json<StatsRes
         ORDER BY d.log_date DESC
         "#,
     )
+    .bind(user_id.as_str())
     .fetch_all(&pool)
     .await
     .map_err(|err| ApiError::internal(format!("failed to load stats: {err}")))?;
