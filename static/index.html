@@ -783,6 +783,67 @@
     flex-wrap: wrap;
   }
 
+  /* ---------- google agenda ---------- */
+
+  .agenda-strip {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .agenda-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .agenda-strip .diary-sub { margin: 0; }
+
+  .agenda-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .agenda-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .agenda-when {
+    flex: 0 0 62px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .agenda-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-item.task .agenda-when { color: var(--amber); }
+  .agenda-item.task.done .agenda-title { text-decoration: line-through; color: var(--muted); }
+
+  .agenda-link {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+  }
+
+  .agenda-empty { margin: 0; font-size: 12px; color: var(--muted); }
+
   /* ---------- toast ---------- */
 
   .toast {
@@ -1242,6 +1303,19 @@
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
+  // Read-only access to the day's calendar events and task list. Requested in
+  // the same consent as Drive, so one Google prompt covers every integration.
+  const AGENDA_SCOPES = [
+    'https://www.googleapis.com/auth/calendar.events.readonly',
+    'https://www.googleapis.com/auth/tasks.readonly'
+  ].join(' ');
+
+  const TOKEN_SCOPE = DRIVE_SCOPE + ' ' + AGENDA_SCOPES;
+
+  // Set once a token has been stored server-side; lets later visits skip the
+  // consent prompt they have already answered.
+  const GOOGLE_CONNECTED_KEY = 'folio-google-connected';
+
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
@@ -1333,6 +1407,7 @@
   let driveTokenClient = null;
   let driveTokenResolve = null;
   let driveTokenReject = null;
+  let driveTokenMeta = null;
 
   let syncPayload = {};
   let notesIndex = [];
@@ -1706,6 +1781,8 @@
       showView('app');
       toast('Signed in as ' + (user.email || user.name || 'you'), 'ok');
       await refreshAll({ silent: true });
+      // Reuse a consent this browser already granted; harmless if it fails.
+      autoConnectGoogle();
     } catch (err) {
       toast('Sign-in failed: ' + err.message, 'err');
       console.warn('life.sys: sign-in failed', err);
@@ -1766,7 +1843,7 @@
 
     driveTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: DRIVE_SCOPE,
+      scope: TOKEN_SCOPE,
       callback: function (response) {
         const resolve = driveTokenResolve;
         const reject = driveTokenReject;
@@ -1774,6 +1851,11 @@
         driveTokenReject = null;
         if (!resolve) return;
         if (response && response.access_token) {
+          // Kept so connectGoogle() can persist the real lifetime and scope.
+          driveTokenMeta = {
+            expiresIn: finiteOrNull(response.expires_in),
+            scope: response.scope ? String(response.scope) : ''
+          };
           resolve(response.access_token);
         } else {
           reject(new Error((response && response.error) || 'no access token'));
@@ -1812,6 +1894,55 @@
     });
   }
 
+  // Requests one access token for every Google integration and stores it
+  // server-side, so the agenda can be read without page JavaScript holding it.
+  async function connectGoogle(options) {
+    const prompt = (options && options.prompt) || '';
+
+    if (!currentUser) throw new Error('sign in first');
+
+    const clientId = googleClientId();
+    if (!clientId) throw new Error('missing GOOGLE_CLIENT_ID');
+
+    const ready = await loadGis();
+    if (!ready) throw new Error('Google sign-in could not load');
+
+    driveTokenMeta = null;
+    const token = await requestDriveToken(prompt);
+    const meta = driveTokenMeta || {};
+
+    await postJson('/api/google/token', {
+      access_token: token,
+      expires_in: meta.expiresIn,
+      scope: meta.scope || TOKEN_SCOPE
+    });
+
+    try {
+      localStorage.setItem(GOOGLE_CONNECTED_KEY, '1');
+    } catch (err) {
+      /* storage may be unavailable — the Connect button still works */
+    }
+
+    // Only meaningful while a day is inspected; harmless otherwise.
+    if (selectedDate) loadAgenda(selectedDate, true);
+
+    return token;
+  }
+
+  // Silent re-connect on load, but only for browsers that already consented,
+  // so a first visit never gets a surprise consent popup.
+  function autoConnectGoogle() {
+    let connected = false;
+    try {
+      connected = localStorage.getItem(GOOGLE_CONNECTED_KEY) === '1';
+    } catch (err) {
+      connected = false;
+    }
+
+    if (!connected) return;
+    connectGoogle({ prompt: '' }).catch(() => {});
+  }
+
   async function backupToDrive() {
     if (!currentUser) {
       toast('Sign in before backing up', 'err');
@@ -1835,9 +1966,9 @@
     try {
       let accessToken = null;
       try {
-        accessToken = await requestDriveToken('');
+        accessToken = await connectGoogle({ prompt: '' });
       } catch (firstErr) {
-        accessToken = await requestDriveToken('consent');
+        accessToken = await connectGoogle({ prompt: 'consent' });
       }
 
       const result = await postJson('/api/drive/backup', { access_token: accessToken });
@@ -2780,6 +2911,7 @@
     // First child, so the form sits right below the card header — and it stays
     // put on empty days, where the empty-state message renders beneath it.
     appendQuickAdd(data ? data.log_date || selectedDate : selectedDate);
+    installAgendaStrip(data ? data.log_date || selectedDate : selectedDate);
 
     if (!data) {
       dom.dayDate.textContent = selectedDate || 'Select a day';
@@ -3105,6 +3237,130 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* google agenda strip                                                 */
+  /* ------------------------------------------------------------------ */
+
+  let agendaSlot = null;
+  let agendaData = null;
+
+  // Mounted on every day render; repainted by loadAgenda() when data arrives.
+  function installAgendaStrip(dateIso) {
+    agendaSlot = null;
+    if (!currentUser || !dateIso) return;
+
+    if (agendaData && agendaData.date !== dateIso) agendaData = null;
+
+    agendaSlot = make('div', 'agenda-strip');
+    agendaSlot.setAttribute('aria-live', 'polite');
+    dom.dayContent.appendChild(agendaSlot);
+
+    paintAgenda();
+    loadAgenda(dateIso);
+  }
+
+  function paintAgenda() {
+    const slot = agendaSlot;
+    if (!slot) return;
+
+    slot.textContent = '';
+
+    const head = make('div', 'agenda-head');
+    head.appendChild(make('h3', 'diary-sub', 'GCAL & TASKS'));
+    slot.appendChild(head);
+
+    const data = agendaData;
+
+    if (!data) {
+      slot.appendChild(make('p', 'agenda-empty', 'Loading Google agenda\u2026'));
+      return;
+    }
+
+    if (!data.connected) {
+      const note = data.note === 'expired'
+        ? 'Google access expired'
+        : data.note === 'not-connected'
+          ? 'Google calendar & tasks not connected'
+          : 'Google agenda unavailable';
+
+      slot.appendChild(make('p', 'agenda-empty', note));
+
+      const row = make('div', 'quick-add-row');
+      const connect = make('button', 'btn small', 'Connect Google');
+      connect.type = 'button';
+      connect.addEventListener('click', async () => {
+        connect.disabled = true;
+        try {
+          await connectGoogle({ prompt: 'consent' });
+          toast('Google calendar & tasks connected', 'ok');
+          await loadAgenda(selectedDate, true);
+        } catch (err) {
+          toast('Connect failed: ' + err.message, 'err');
+        } finally {
+          connect.disabled = false;
+        }
+      });
+      row.appendChild(connect);
+      slot.appendChild(row);
+      return;
+    }
+
+    const events = Array.isArray(data.events) ? data.events : [];
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+
+    if (!events.length && !tasks.length) {
+      slot.appendChild(make('p', 'agenda-empty', 'Nothing on your Google agenda'));
+      return;
+    }
+
+    const list = make('ul', 'agenda-list');
+
+    events.forEach((event) => {
+      const item = make('li', 'agenda-item');
+      item.appendChild(make('span', 'agenda-when', event.all_day ? 'all day' : (event.when || '\u2014')));
+      item.appendChild(make('span', 'agenda-title', truncate(event.title || 'Event', 90)));
+
+      if (event.link) {
+        const link = make('a', 'agenda-link', 'open');
+        link.href = String(event.link);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        item.appendChild(link);
+      }
+
+      list.appendChild(item);
+    });
+
+    tasks.forEach((task) => {
+      const item = make('li', 'agenda-item task' + (task.completed ? ' done' : ''));
+      item.appendChild(make('span', 'agenda-when', 'task'));
+      item.appendChild(make('span', 'agenda-title', truncate(task.title || 'Task', 90)));
+      list.appendChild(item);
+    });
+
+    slot.appendChild(list);
+  }
+
+  async function loadAgenda(dateIso, force) {
+    if (!currentUser || !dateIso) return;
+    if (!force && agendaData && agendaData.date === dateIso) return;
+
+    try {
+      const response = await requestJson('/api/google/agenda?date=' + encodeURIComponent(dateIso));
+      if (selectedDate !== dateIso) return;
+      agendaData = Object.assign({ date: dateIso }, response || {});
+    } catch (err) {
+      if (isUnauthorized(err)) {
+        handleSessionLost('Session expired — sign in again');
+        return;
+      }
+      if (selectedDate !== dateIso) return;
+      agendaData = { date: dateIso, connected: false, events: [], tasks: [], note: err.message };
+    }
+
+    paintAgenda();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* notes                                                               */
   /* ------------------------------------------------------------------ */
 
@@ -3372,6 +3628,8 @@
     statsDays = [];
     datesWithData = new Set();
     dayData = null;
+    agendaData = null;
+    agendaSlot = null;
 
     if (!selectedDate) selectedDate = kolkataDate();
 
@@ -3549,6 +3807,7 @@
     if (user) {
       showView('app');
       await refreshAll({ silent: true });
+      autoConnectGoogle();
     } else {
       resetAllViews('sign in');
     }

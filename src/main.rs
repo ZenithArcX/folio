@@ -14,6 +14,7 @@ mod auth;
 mod auth_routes;
 mod deletes;
 mod drive_sync;
+mod google;
 mod ingest;
 mod notes;
 mod sync;
@@ -77,6 +78,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/books/{id}", delete(deletes::delete_book))
         .route("/api/stats", get(notes::get_stats))
         .route("/api/drive/backup", post(drive_sync::backup))
+        .route("/api/google/token", post(google::store_token))
+        .route("/api/google/agenda", get(google::agenda))
         .route("/api/auth/google", post(auth_routes::google_signin))
         .route("/api/auth/me", get(auth_routes::me))
         .route("/api/auth/logout", post(auth_routes::logout))
