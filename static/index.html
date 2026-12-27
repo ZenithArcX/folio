@@ -15,6 +15,10 @@
     } catch (err) {
       document.documentElement.setAttribute('data-theme', 'dark');
     }
+
+    // Hold the landing view back until /api/auth/me answers, so a reload with a
+    // live session paints the dashboard instead of flashing the sign-in hero.
+    document.documentElement.setAttribute('data-auth-gate', 'pending');
   })();
 </script>
 <meta name="mobile-web-app-capable" content="yes" />
@@ -959,6 +963,10 @@
     padding: 22px;
   }
 
+  /* Set by the inline head script, cleared by showView() once the session is
+     resolved. Pure progressive enhancement: without JS the gate stays unset. */
+  [data-auth-gate="pending"] .landing { display: none; }
+
   .landing-hero {
     display: grid;
     gap: 18px;
@@ -1530,6 +1538,9 @@
 
   // 'landing' | 'app' | 'preview' — purely visual, persists nothing.
   function showView(name) {
+    // Every caller runs after /api/auth/me answered, so the gate can open now.
+    document.documentElement.removeAttribute('data-auth-gate');
+
     const landingOn = name === 'landing';
     if (dom.landingView) dom.landingView.hidden = !landingOn;
     if (dom.appView) dom.appView.hidden = landingOn;
@@ -1628,6 +1639,7 @@
       headers: Object.assign({ accept: 'application/json' }, supplied.headers || {})
     };
     if (supplied.body !== undefined) init.body = supplied.body;
+    if (supplied.credentials) init.credentials = supplied.credentials;
 
     const response = await fetch(url, init);
 
@@ -1791,7 +1803,8 @@
 
   async function refreshAuth() {
     try {
-      const user = await requestJson('/api/auth/me');
+      // Same-origin cookies are the session: send and store them explicitly.
+      const user = await requestJson('/api/auth/me', { credentials: 'same-origin' });
       currentUser = user;
     } catch (err) {
       currentUser = null;
@@ -3790,6 +3803,17 @@
     updateNotesHint();
     renderCalendar();
 
+    // Safety net: if the session check stalls, never leave the landing gated off.
+    setTimeout(() => document.documentElement.removeAttribute('data-auth-gate'), 4000);
+
+    // Resolve the session first, then paint exactly one view.
+    const user = await refreshAuth();
+
+    if (!user) {
+      resetAllViews('sign in');
+      return;
+    }
+
     const cached = loadCache();
     if (cached && cached.payload) {
       renderAll(cached.payload);
@@ -3802,15 +3826,9 @@
     renderAnalytics();
     renderDay();
 
-    const user = await refreshAuth();
-
-    if (user) {
-      showView('app');
-      await refreshAll({ silent: true });
-      autoConnectGoogle();
-    } else {
-      resetAllViews('sign in');
-    }
+    showView('app');
+    await refreshAll({ silent: true });
+    autoConnectGoogle();
   }
 
   if (document.readyState === 'loading') {
