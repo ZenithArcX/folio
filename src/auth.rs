@@ -82,6 +82,39 @@ fn session_cookie(headers: &HeaderMap) -> Option<&str> {
     None
 }
 
+/// How long an issued session cookie stays valid.
+const SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60;
+
+/// Builds the `Set-Cookie` value for a freshly issued session cookie.
+///
+/// Returns `None` when `SESSION_SECRET` is unset: the service is then in
+/// single-user mode and no cookie is needed to authenticate.
+pub(crate) fn session_cookie_header(user_id: &str) -> Option<String> {
+    let secret = session_secret()?;
+    let expiry = Utc::now().timestamp() + SESSION_TTL_SECS;
+    let payload = format!("{user_id}.{expiry}");
+    let signature = encode_hex(&hmac_sha256(&secret, payload.as_bytes()));
+
+    Some(format!(
+        "{SESSION_COOKIE_NAME}={payload}.{signature}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECS}"
+    ))
+}
+
+/// Builds the `Set-Cookie` value that deletes the session cookie.
+pub(crate) fn clear_session_cookie_header() -> String {
+    format!("{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+}
+
+/// Lowercase hex encoding, the mirror of [`decode_hex`].
+fn encode_hex(bytes: &[u8]) -> String {
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        encoded.push_str(&format!("{byte:02x}"));
+    }
+
+    encoded
+}
+
 /// Verifies the cookie signature and expiry, returning the user id.
 fn verify_session(raw: &str, secret: &[u8]) -> Result<String, ApiError> {
     let Some((payload, signature)) = raw.rsplit_once('.') else {

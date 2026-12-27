@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
 
 mod auth;
+mod auth_routes;
 mod drive_sync;
 mod ingest;
 mod notes;
@@ -71,6 +72,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/day", get(notes::get_day))
         .route("/api/stats", get(notes::get_stats))
         .route("/api/drive/backup", post(drive_sync::backup))
+        .route("/api/auth/google", post(auth_routes::google_signin))
+        .route("/api/auth/me", get(auth_routes::me))
+        .route("/api/auth/logout", post(auth_routes::logout))
         .with_state(pool);
 
     let bind_addr = std::env::var("BIND_ADDR")
