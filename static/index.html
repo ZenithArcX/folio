@@ -269,7 +269,8 @@
   /* ---------- layout ---------- */
 
   main {
-    max-width: 1400px;
+    max-width: 1200px;
+    width: 100%;
     margin: 0 auto;
     padding: 14px 20px calc(48px + env(safe-area-inset-bottom));
     display: grid;
@@ -334,6 +335,30 @@
     color: var(--muted);
     font-size: 12px;
     text-align: right;
+  }
+
+  .card-head-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .date-input {
+    width: auto;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 3px 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .date-input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
 
   .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
@@ -739,7 +764,8 @@
 
   #appView {
     display: block;
-    max-width: 1400px;
+    max-width: 1200px;
+    width: 100%;
     margin: 0 auto;
     min-width: 0;
   }
@@ -766,12 +792,26 @@
   .library-grid {
     display: grid;
     gap: 14px;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     min-width: 0;
   }
 
   .calendar-grid-2 { align-items: start; }
+
+  @media (min-width: 900px) {
+    .fluid-row,
+    .calendar-grid-2,
+    .analytics-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .library-grid {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+  }
 
   .fluid-row > *,
   .calendar-grid-2 > *,
@@ -980,7 +1020,10 @@
         <section class="card quick-card quick-notes" data-accent="cyan" aria-labelledby="notesHeading">
           <div class="card-head">
             <h2 id="notesHeading">Notes</h2>
-            <span class="hint" id="notesHint">saves to today</span>
+            <div class="card-head-tools">
+              <span class="hint" id="notesHint">saves to today</span>
+              <input id="entryDate" class="date-input" type="date" aria-label="Note date" />
+            </div>
           </div>
           <label class="sr-only" for="noteText">Note</label>
           <textarea id="noteText" spellcheck="true" placeholder="Something worth remembering…"></textarea>
@@ -1194,6 +1237,7 @@
     noteSaveBtn: $('noteSaveBtn'),
     noteSummarizeBtn: $('noteSummarizeBtn'),
     notesHint: $('notesHint'),
+    entryDate: $('entryDate'),
     chartFocus: $('chartFocus'),
     chartApps: $('chartApps'),
     chartRedGreen: $('chartRedGreen'),
@@ -2810,6 +2854,9 @@
   function updateNotesHint() {
     const target = selectedDate || kolkataDate();
     dom.notesHint.textContent = 'saves to ' + target;
+    if (dom.entryDate && dom.entryDate.value !== target) {
+      dom.entryDate.value = target;
+    }
   }
 
   async function saveNote(summarize) {
@@ -3113,6 +3160,17 @@
     dom.wbInput.addEventListener('change', (event) => {
       uploadScreenshot(event);
     });
+
+    if (dom.entryDate) {
+      dom.entryDate.addEventListener('change', () => {
+        const value = dom.entryDate.value;
+        if (!value) {
+          updateNotesHint();
+          return;
+        }
+        selectDate(value);
+      });
+    }
 
     dom.noteSaveBtn.addEventListener('click', () => {
       saveNote(false);
