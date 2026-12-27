@@ -10,6 +10,7 @@ use axum::{
 use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
 
+mod auth;
 mod ingest;
 mod notes;
 mod sync;
