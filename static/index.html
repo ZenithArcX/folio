@@ -897,7 +897,7 @@
 <body>
 
 <header class="topbar">
-  <div class="brand">
+  <div class="brand" id="brandHome" role="button" tabindex="0" title="Go to today">
     <span class="brand-dot" aria-hidden="true"></span>
     <div>
       <h1>FOLIO</h1>
@@ -905,8 +905,12 @@
     </div>
   </div>
   <nav class="topbar-nav" aria-label="View switch">
-    <button class="nav-pill active" id="viewDashBtn" type="button" aria-pressed="true">Dashboard</button>
-    <button class="nav-pill" id="viewDiaryBtn" type="button" aria-pressed="false">Diary</button>
+    <button class="nav-pill active" id="viewHomeBtn" type="button" aria-pressed="true">Home</button>
+    <button class="nav-pill" id="viewCalBtn" type="button" aria-pressed="false">Calendar</button>
+    <button class="nav-pill" id="viewAnalyticsBtn" type="button" aria-pressed="false">Analytics</button>
+    <button class="nav-pill" id="viewLibraryBtn" type="button" aria-pressed="false">Library</button>
+    <button hidden id="viewDashBtn" type="button">Dashboard</button>
+    <button hidden id="viewDiaryBtn" type="button">Diary</button>
   </nav>
   <div class="topbar-actions">
     <span class="badge" id="syncBadge" role="status" aria-live="polite">not synced</span>
